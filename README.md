@@ -5,7 +5,7 @@ runs of five fictional data pipeline jobs and lets you acknowledge failures, que
 and download runs as CSV. All data is made up.
 
 The full guide is in [docs/index.html](docs/index.html). New to the project? Read
-[docs/COLLABORATING.md](docs/COLLABORATING.md) for the status and setup steps.
+[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for the status and setup steps.
 
 ## Run it locally
 
