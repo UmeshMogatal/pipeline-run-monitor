@@ -1,0 +1,124 @@
+# CLAUDE.md
+
+Orientation for engineers and AI assistants working in this repo. Keep it current when
+the layout, commands or conventions change.
+
+## What this is
+
+Pipeline Run Monitor is a sample Streamlit in Snowflake app. Its job is to show how to
+test such apps with unit tests, Streamlit AppTest and Playwright. It shows runs of five
+fictional pipeline jobs and lets a user acknowledge failures, queue reruns and download
+runs as CSV.
+
+- All data is invented. Never add client data, client names or client branding.
+- The audience is data engineers in general, so keep docs free of any one client's
+  environment (proxies, certificates, account names other than the sandbox below).
+- The testing guide is `docs/index.html`; `README.md` has the short version.
+
+## Runtime and versions
+
+The app runs on the Streamlit in Snowflake **warehouse runtime**. Snowflake installs
+packages from `app/environment.yml` (Snowflake Anaconda channel); `pyproject.toml` is
+for local work only.
+
+- Pins: Python 3.11, `streamlit==1.52.2`, `pandas==2.2.3`, `altair==5.5.0`. Keep
+  `pyproject.toml` and `app/environment.yml` identical, and re-lock with `uv lock`.
+- Before bumping, check the version exists on the channel
+  (`select * from information_schema.packages where package_name = 'streamlit'`) and
+  that the warehouse runtime accepts it.
+- Don't use Streamlit APIs newer than the pinned version. Check the installed docs or
+  source in `.venv` rather than memory.
+- Only built-in fonts. Streamlit in Snowflake blocks external downloads.
+
+## Commands
+
+Run from the repo root unless noted.
+
+```sh
+uv sync                              # create .venv from uv.lock
+cd app && uv run streamlit run streamlit_app.py   # run locally (from app/ for the theme)
+uv run pytest                        # all tests, about 20 s
+uv run pytest tests/unit             # rules and services, under a second
+uv run pytest tests/apptest          # AppTest, a few seconds
+uv run playwright install chromium   # once per machine
+uv run pytest tests/e2e              # Playwright; --headed --slowmo 300 to watch
+uv run ruff format . && uv run ruff check .
+uv run python scripts/generate_seed.py   # rebuild app/data/runs.csv and deploy/sql/02_seed.sql
+```
+
+## Layout
+
+```
+app/                        everything uploaded to Snowflake
+  streamlit_app.py          entry point: page config, logo, st.navigation
+  environment.yml           Snowflake's package list
+  .streamlit/config.toml    theme
+  assets/logo.svg
+  views/                    one file per page (overview.py, runs.py)
+  pipeline_monitor/
+    config.py               APP_BACKEND, APP_NOW, APP_USER; seed path and seed clock
+    bootstrap.py            builds the service for the chosen backend
+    domain/                 models.py, rules.py: pure Python, no st, no SQL
+    services/run_service.py actions: acknowledge, rerun; raises ActionError
+    repositories/           base.py (interface), memory.py, snowflake.py
+    ui/                     state.py (service per session, user, flash), components.py, frames.py
+  data/runs.csv             seed for the memory backend (generated)
+scripts/generate_seed.py
+deploy/sql/                 01_setup.sql, 02_seed.sql (generated), 03_deploy.sql
+tests/                      unit/, apptest/, e2e/, conftest.py
+docs/index.html             testing guide
+```
+
+## Architecture rules
+
+- Calls go one way: `views` -> `services` -> `domain.rules`, and `services` ->
+  `repositories`. Pages hold the Streamlit calls only; rules hold the logic.
+- `repositories/` is the only code that touches storage. A new storage need means a new
+  method on `base.py` and on both the memory and Snowflake repositories.
+- The memory backend lives in `st.session_state` (one copy per browser session), so each
+  session and each test starts from the seed. Changes are not saved.
+- Actions run in `on_click` callbacks and report back through `ui.state.flash`, so the
+  page redraws with the new state.
+- Timestamps are naive UTC everywhere. On the Snowflake backend the clock is real UTC
+  time; on the memory backend it is `config.SEED_NOW` unless `APP_NOW` is set.
+- Viewer identity goes through `ui.state.current_user()`: Snowflake `user_name`, then
+  `APP_USER`, then email, then `local.developer`.
+
+## Testing conventions
+
+- A feature isn't done until it has tests at each layer that applies: a unit test for
+  its rule, an AppTest for its widget behaviour, and a Playwright step only when it needs
+  a real browser (download, navigation, rendering).
+- Every widget gets a `key=`. AppTest finds widgets by key; Playwright finds them by role
+  and label, falling back to the `.st-key-<key>` class.
+- Tests never touch Snowflake. The root `tests/conftest.py` forces `APP_BACKEND=memory`,
+  pins `APP_NOW` and sets `APP_USER=test.user` for every test.
+- Expected numbers in tests come from the seed (136 runs, 12 failed, 5 open, 66 in the
+  last 7 days). If you change the seed generator, rerun it and update those numbers.
+- AppTest quirks: it fakes `st.user` with `test@example.com`; selectbox `set_value`
+  takes the option value, not the label `format_func` shows; `segmented_control` is
+  `at.button_group` and `set_value` takes a list.
+- Playwright: `tests/e2e/conftest.py` starts one `streamlit run` per session on a free
+  port. Text areas only send their value on Ctrl+Enter or blur, so `enter_note` presses
+  Ctrl+Enter before the next click.
+
+## Snowflake
+
+- Only the sandbox: role `FR_POC_STREAMLIT_TESTS`, warehouse `POC_STREAMLIT_TESTS_WH`,
+  database `POC_STREAMLIT_TESTS_DB`, schema `PIPELINE_MONITOR`, table `PIPELINE_RUNS`,
+  stage `APP_STAGE`, app `PIPELINE_RUN_MONITOR`. Don't connect to any other account.
+- Ask before running anything against the sandbox. None of the deploy scripts has been
+  run yet.
+- `03_deploy.sql` uploads each folder with its own `PUT` line. A new folder under `app/`
+  needs a new line.
+- SQL binds every value with `?` parameters. Never format values into SQL text.
+
+## Style
+
+- Python: ruff, line length 100. Comments only when the reason isn't obvious.
+- Design: dark ink `#1F242F`, grey text `#5D6471`, lime accent `#EEFB87`, borders
+  `#E5E8EE`. The app gets this from `config.toml` (lime is too light for white button
+  text, so primary is the ink colour). Prefer native Streamlit layout and theme over CSS.
+- `docs/index.html` uses the same palette: lime banner rule and table headers, ink
+  headings, no external resources, works at phone width.
+- Writing: sentence case, plain language, no em dashes.

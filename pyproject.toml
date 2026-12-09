@@ -1,0 +1,42 @@
+[project]
+name = "pipeline-run-monitor"
+version = "0.1.0"
+description = "Sample Streamlit-in-Snowflake app for demonstrating unit, AppTest and Playwright tests."
+readme = "README.md"
+# Matches the Python version of the Streamlit-in-Snowflake warehouse runtime.
+requires-python = ">=3.11,<3.12"
+# Keep these pins identical to app/environment.yml, which is what Snowflake installs.
+dependencies = [
+    "streamlit==1.52.2",
+    "pandas==2.2.3",
+    "altair==5.5.0",
+]
+
+[project.optional-dependencies]
+# Only needed to run the app locally against Snowflake (APP_BACKEND=snowflake).
+snowflake = ["snowflake-snowpark-python==1.59.0"]
+
+[dependency-groups]
+dev = [
+    "pytest==8.4.2",
+    "pytest-playwright==0.7.1",
+    "ruff==0.15.18",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["app"]
+markers = ["e2e: browser tests that start a local Streamlit server (Playwright)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pipeline_monitor", "tests"]

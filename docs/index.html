@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streamlit testing guide</title>
+<meta name="description" content="How to test a Streamlit in Snowflake app locally with unit tests, Streamlit AppTest and Playwright, using the Pipeline Run Monitor sample app.">
+<style>
+  :root {
+    --ink: #1F242F;
+    --text: #5D6471;
+    --muted: #8a877a;
+    --lime: #EEFB87;
+    --lime-soft: #F5FDB7;
+    --lime-tint: #FAFBF5;
+    --bg: #ffffff;
+    --panel: #F2F3F9;
+    --line: #E5E8EE;
+    --cell-line: #D1D5DB;
+    --d-zone: #F2F3F9;
+    --d-zone-stroke: #E5E8EE;
+    --d-box: #ffffff;
+    --d-stroke: #D1D5DB;
+    --d-line: #5D6471;
+    --d-test: #1F242F;
+    --d-sf: #4B2EB6;
+    --tier-1: #F5FDB7;
+    --tier-2: #EEFB87;
+    --tier-3: #d4e35f;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Messina Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 11pt;
+    line-height: 1.6;
+  }
+  .cover-banner { padding: 44px 24px 32px; border-bottom: 4px solid var(--lime); background: var(--bg); }
+  .cover-inner { max-width: 1226px; margin: 0 auto; display: flex; align-items: center; gap: 24px; }
+  .cover-mark { flex-shrink: 0; width: 64px; height: 64px; }
+  .cover-title { font-size: 40pt; font-weight: 700; color: var(--ink); letter-spacing: -0.5px; line-height: 1.1; margin: 0; }
+  .cover-subtitle { font-size: 14pt; color: var(--text); margin: 6pt 0 0; }
+  .cover-meta { font-size: 11pt; font-style: italic; color: var(--muted); margin: 4pt 0 0; }
+  .layout {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 900px);
+    gap: 48px;
+    max-width: 1226px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 0 24px; }
+  nav.toc .toc-box { border: 1px solid var(--line); padding: 14px 18px; background: var(--bg); }
+  nav.toc p {
+    margin: 0 0 8px; color: var(--ink); font-weight: 600; text-transform: uppercase;
+    font-family: 'Messina Sans Mono', Consolas, monospace; font-size: 9pt; letter-spacing: 0.5px;
+  }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; }
+  nav.toc li { margin: 2px 0; }
+  nav.toc ol ol { padding-left: 12px; margin: 2px 0 8px; }
+  nav.toc a {
+    border-bottom: none; color: var(--ink); display: block; padding: 2px 0 2px 8px;
+    border-left: 3px solid transparent; font-size: 10.5pt;
+  }
+  nav.toc ol ol a { color: var(--text); font-size: 10pt; }
+  nav.toc a:hover { border-left-color: var(--lime); background: var(--lime-tint); }
+  main { padding: 28px 0 80px; min-width: 0; }
+  h2 {
+    font-size: 16pt; color: var(--ink); font-weight: 700; margin: 40px 0 14px;
+    padding-bottom: 6px; border-bottom: 2px solid var(--line); line-height: 1.3;
+  }
+  h3 { font-size: 13pt; color: var(--ink); font-weight: 600; margin: 26px 0 10px; line-height: 1.35; }
+  h2, h3 { scroll-margin-top: 16px; }
+  p { margin: 6pt 0; }
+  ul, ol { margin: 6pt 0; padding-left: 25px; }
+  li { margin-bottom: 4pt; }
+  p, li { max-width: 78ch; }
+  strong { color: var(--ink); font-weight: 600; }
+  a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--lime); }
+  a:hover { background: var(--lime-soft); }
+  code {
+    font-family: Consolas, Monaco, 'Courier New', monospace; font-size: 10pt;
+    background: var(--panel); color: var(--ink); padding: 2px 6px; border-radius: 3px;
+    overflow-wrap: anywhere;
+  }
+  pre {
+    font-family: Consolas, Monaco, 'Courier New', monospace; background: var(--panel); color: var(--ink);
+    padding: 10px 12px; margin: 10px 0 16px; font-size: 10pt; line-height: 1.4; overflow-x: auto;
+    border-left: 3px solid var(--line);
+  }
+  pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+  pre .c { color: var(--text); font-style: italic; }
+  .file {
+    display: inline-block; font-family: 'Messina Sans Mono', Consolas, monospace; font-size: 8.5pt;
+    font-weight: 600; letter-spacing: 0.5px; color: var(--ink); background: var(--lime);
+    padding: 2pt 6pt; border-radius: 3px; margin: 14px 0 -6px;
+  }
+  .table-wrap { overflow-x: auto; margin: 12px 0 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 10pt; }
+  th {
+    font-family: 'Messina Sans Mono', Consolas, monospace; font-size: 9pt; background: var(--lime);
+    color: var(--ink); font-weight: 600; text-align: left; padding: 4pt 8pt; border: 1px solid var(--cell-line);
+  }
+  td { background: var(--bg); color: var(--text); padding: 4pt 8pt; border: 1px solid var(--cell-line); vertical-align: top; }
+  .note { margin: 15px 0; padding: 10px 18px; background: var(--lime-soft); border-left: 4px solid var(--lime); color: var(--ink); }
+  .note p { margin: 0; }
+  figure { margin: 20px 0 24px; }
+  .figure-scroll { overflow-x: auto; background: var(--bg); border: 1px solid var(--line); padding: 16px; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figure svg.arch { min-width: 640px; }
+  figcaption { font-size: 9.5pt; font-style: italic; color: var(--text); margin-top: 8px; max-width: 78ch; }
+  ol.steps > li { margin-bottom: 14px; }
+  dl.terms dt { font-weight: 600; color: var(--ink); margin-top: 10px; }
+  dl.terms dd { margin: 2px 0 0 0; max-width: 78ch; }
+  .footer { margin-top: 40px; padding-top: 20px; border-top: 2px solid var(--line); font-size: 10pt; font-style: italic; }
+  /* diagram */
+  .zone { fill: var(--d-zone); stroke: var(--d-zone-stroke); stroke-width: 1; }
+  .box { fill: var(--d-box); stroke: var(--d-stroke); stroke-width: 1; }
+  .box.test { stroke: var(--d-test); stroke-width: 1.5; }
+  .box.sf { stroke: var(--d-sf); stroke-width: 1.5; }
+  .group { fill: none; stroke: var(--d-stroke); stroke-dasharray: 4 3; }
+  .zt { font-size: 15px; font-weight: 700; fill: var(--ink); }
+  .gl { font-size: 12px; font-weight: 600; fill: var(--text); }
+  .t1 { font-size: 13px; font-weight: 600; fill: var(--ink); }
+  .t2 { font-size: 12px; fill: var(--text); }
+  .mono { font-family: Consolas, monospace; }
+  .ln { fill: none; stroke: var(--d-line); stroke-width: 1.5; }
+  .ln.test { stroke: var(--d-test); }
+  .ln.sf { stroke: var(--d-sf); }
+  .ah { fill: var(--d-line); }
+  .ah.test { fill: var(--d-test); }
+  .ah.sf { fill: var(--d-sf); }
+  .tier1 { fill: var(--tier-1); }
+  .tier2 { fill: var(--tier-2); }
+  .tier3 { fill: var(--tier-3); }
+  .pl { font-size: 14px; font-weight: 600; fill: var(--ink); }
+  .ps { font-size: 12px; fill: var(--ink); }
+  .pside { font-size: 12px; fill: var(--text); }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px; }
+    nav.toc { position: static; max-height: none; padding: 20px 0 8px; }
+    main { padding-top: 12px; }
+    .cover-banner { padding: 28px 16px 22px; }
+  }
+  @media (max-width: 520px) {
+    body { font-size: 10.5pt; }
+    .cover-title { font-size: 26pt; }
+    .cover-mark { width: 44px; height: 44px; }
+    h2 { font-size: 14pt; }
+    pre { font-size: 9.5pt; }
+  }
+  @media print {
+    nav.toc { display: none; }
+    .layout { display: block; }
+    pre { white-space: pre-wrap; }
+    table { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="cover-banner">
+  <div class="cover-inner">
+    <svg class="cover-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="10" fill="#1F242F"/>
+      <polyline points="13,42 24,30 33,37 44,20 51,25" fill="none" stroke="#EEFB87" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h1 class="cover-title">Streamlit testing guide</h1>
+      <p class="cover-subtitle">Unit tests, AppTest and Playwright for Streamlit in Snowflake apps</p>
+      <p class="cover-meta">For data engineers at Accordion who are new to app testing. First version, December 2026.</p>
+    </div>
+  </div>
+</div>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+<div class="toc-box">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#overview">1. Overview of the process</a>
+      <ol>
+        <li><a href="#why-test">Why test</a></li>
+        <li><a href="#pyramid">The test pyramid</a></li>
+        <li><a href="#when">Which layer runs when</a></li>
+      </ol>
+    </li>
+    <li><a href="#types">2. Test types covered</a>
+      <ol>
+        <li><a href="#unit">Unit tests</a></li>
+        <li><a href="#apptest">Functional tests with AppTest</a></li>
+        <li><a href="#playwright">Functional tests with Playwright</a></li>
+        <li><a href="#compare">Comparison</a></li>
+      </ol>
+    </li>
+    <li><a href="#setup">3. Setup</a>
+      <ol>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#install">Step-by-step setup</a></li>
+        <li><a href="#layout">Folder layout</a></li>
+        <li><a href="#versions">Why versions are pinned</a></li>
+      </ol>
+    </li>
+    <li><a href="#develop">4. How to develop and test</a>
+      <ol>
+        <li><a href="#vscode">The loop in VS Code</a></li>
+        <li><a href="#run-app">Running the app locally</a></li>
+        <li><a href="#env">Environment variables</a></li>
+        <li><a href="#example">Worked example: a new feature</a></li>
+        <li><a href="#conventions">Conventions for testable apps</a></li>
+        <li><a href="#commands">Commands</a></li>
+        <li><a href="#codegen">Recording a browser test</a></li>
+        <li><a href="#deploy">Deploying to the sandbox</a></li>
+      </ol>
+    </li>
+    <li><a href="#limits">5. Limitations and next steps</a></li>
+  </ol>
+</div>
+</nav>
+
+<main>
+
+
+<p>This guide shows how to test a Streamlit app that runs on Streamlit in Snowflake (warehouse runtime) without needing Snowflake for the tests. Everything runs on your own machine in three layers: unit tests, Streamlit AppTest and Playwright browser tests. The examples come from the <strong>Pipeline Run Monitor</strong>, a small sample app in this folder that shows fictional run history for five made-up data pipeline jobs and lets a user acknowledge failed runs and queue reruns. The <a href="../README.md">README</a> at the repo root has the short version of the commands.</p>
+
+<!-- ============================================================ -->
+<h2 id="overview">1. Overview of the process</h2>
+
+<h3 id="why-test">Why test</h3>
+<p>Streamlit reruns your whole script from top to bottom every time a user clicks something. A mistake in one branch of that script only appears when someone takes that exact path, and on Streamlit in Snowflake they see it as a red traceback in the app. Checking every change by deploying to Snowflake and clicking around is slow and easy to skip.</p>
+<p>Automated tests do that clicking for you in seconds, on every change, with the same data each time. They also record what the app is supposed to do, so the next person can change the code and find out straight away if they broke something.</p>
+
+<h3 id="pyramid">The test pyramid</h3>
+<p>The test pyramid is a common way to balance test types: many small, fast tests at the bottom and a few slow, broad ones at the top. Fast tests tell you exactly which function is wrong. Broad tests tell you the pieces work together, but they take longer and a failure can have many causes.</p>
+<figure>
+  <div class="figure-scroll">
+  <svg viewBox="0 0 640 250" role="img" aria-labelledby="pyr-title">
+    <title id="pyr-title">Test pyramid: many unit tests at the base, fewer AppTest tests in the middle, a few Playwright tests at the top</title>
+    <polygon class="tier3" points="250,20 330,20 370,90 210,90"/>
+    <polygon class="tier2" points="210,96 370,96 412,166 168,166"/>
+    <polygon class="tier1" points="168,172 412,172 454,242 126,242"/>
+    <text class="pl" x="290" y="52" text-anchor="middle">Playwright</text>
+    <text class="ps" x="290" y="72" text-anchor="middle">a few journeys</text>
+    <text class="pl" x="290" y="128" text-anchor="middle">AppTest</text>
+    <text class="ps" x="290" y="148" text-anchor="middle">each page and action</text>
+    <text class="pl" x="290" y="204" text-anchor="middle">Unit tests</text>
+    <text class="ps" x="290" y="224" text-anchor="middle">every rule and edge case</text>
+    <text class="pside" x="478" y="40">slower, broader,</text>
+    <text class="pside" x="478" y="56">real browser</text>
+    <text class="pside" x="478" y="214">milliseconds,</text>
+    <text class="pside" x="478" y="230">one function at a time</text>
+  </svg>
+  </div>
+  <figcaption>This repo has 49 tests: 35 unit tests (well under a second), 10 AppTest tests (about 3 seconds) and 4 browser tests (about 15 seconds). The whole suite runs in about 20 seconds on a laptop.</figcaption>
+</figure>
+
+<h3 id="when">Which layer runs when</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Moment</th><th>What to run</th><th>Command</th></tr></thead>
+  <tbody>
+    <tr><td>While coding</td><td>Unit tests for the code you are changing, and AppTest for the page you are changing. Rerun after every small edit.</td><td><code>uv run pytest tests/unit</code><br><code>uv run pytest tests/apptest -k runs</code></td></tr>
+    <tr><td>Before a pull request</td><td>All three layers, including the browser tests.</td><td><code>uv run pytest</code></td></tr>
+    <tr><td>Before a release to the sandbox</td><td>All three layers, then deploy and do a short manual check on the sandbox against the Snowflake backend.</td><td>See <a href="#deploy">Deploying to the sandbox</a></td></tr>
+  </tbody>
+</table>
+</div>
+<div class="note"><p>CI (a server that runs the tests automatically on every pull request) is not configured yet. Until it is, run the tests locally before you open a pull request. This guide shows how.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="types">2. Test types covered and why</h2>
+<p>All three types are written with <a href="https://docs.pytest.org/">pytest</a>, the standard Python test runner. A pytest test is a function whose name starts with <code>test_</code> and that uses <code>assert</code> to check a result. A <em>fixture</em> is a function pytest runs before a test to hand it something it needs, such as a service loaded with test data. Shared fixtures live in <code>conftest.py</code> files.</p>
+<p>One fixture matters for every test in the repo. <code>tests/conftest.py</code> sets <code>APP_BACKEND=memory</code>, a fixed clock and a fixed user before each test, so no test can reach Snowflake and every run sees the same numbers.</p>
+
+<h3 id="unit">Unit tests</h3>
+<p>A unit test calls one function or class directly and checks what it returns. Here they cover <code>app/pipeline_monitor/domain/</code> (pure business rules such as success rate, which runs count as open failures, when a rerun is allowed) and <code>app/pipeline_monitor/services/</code> (the acknowledge and rerun actions, run against the in-memory repository). There is no Streamlit and no browser involved, which is why they are so fast.</p>
+<span class="file">tests/unit/test_rules.py</span>
+<pre><code>class TestAcknowledgeBlocker:
+    def test_valid_note(self):
+        assert rules.acknowledge_blocker(make_run(), "Vendor outage") is None
+
+    @pytest.mark.parametrize("note", [None, "", "   "])
+    def test_note_is_required(self, note):
+        assert "Add a note" in rules.acknowledge_blocker(make_run(), note)</code></pre>
+<p><code>make_run()</code> is a helper in <code>tests/conftest.py</code> that builds a failed run with sensible defaults, so each test only states the field it cares about. <code>@pytest.mark.parametrize</code> runs the same test once per value in the list.</p>
+<p>Unit tests cannot tell you whether the page uses the rule, shows the message or wires the button to the right action.</p>
+
+<h3 id="apptest">Functional tests with Streamlit AppTest</h3>
+<p><a href="https://docs.streamlit.io/develop/api-reference/app-testing">AppTest</a> (<code>streamlit.testing.v1</code>) runs your Streamlit script inside the test process with no browser. It simulates a script run, lets you set widget values or click buttons, runs the script again and then lets you inspect what the page produced: titles, metrics, dataframes, error and success messages. Widgets are found by their <code>key</code>, which is why every widget in this app has one.</p>
+<p>The fixture opens the app through <code>streamlit_app.py</code>, the same entry point Snowflake uses, and switches to a page:</p>
+<span class="file">tests/apptest/conftest.py</span>
+<pre><code>def open_page(page: str | None = None) -&gt; AppTest:
+    at = AppTest.from_file(str(APP_FILE), default_timeout=30)
+    if page:
+        at.switch_page(page)
+    return at.run()</code></pre>
+<span class="file">tests/apptest/test_runs_page.py</span>
+<pre><code>def test_status_filter_narrows_the_table(runs_page):
+    runs_page.multiselect(key="filter_statuses").set_value([FAILED]).run()
+
+    assert set(table(runs_page)["status"]) == {FAILED}
+    assert len(table(runs_page)) == 12</code></pre>
+<p>Note the <code>.run()</code> after <code>set_value</code>. Changing a widget does nothing until you run the script again, exactly like a real rerun in the browser. Each test gets a new AppTest, so a new session and a fresh copy of the seed data.</p>
+<p>AppTest cannot see what the browser draws: layout, theme, charts as pictures, anything done in JavaScript. Some elements have no AppTest controls at all. In this app that means the <em>Download CSV</em> button (you cannot get the file) and the <em>Handle failures</em> page link (you cannot click it, so tests use <code>switch_page</code> instead).</p>
+<div class="note">
+<p><strong>Three AppTest surprises in this app.</strong></p>
+<ul>
+  <li>AppTest supplies a fake <code>st.user</code> whose email is <code>test@example.com</code>. <code>current_user()</code> in <code>ui/state.py</code> checks the Snowflake user name first, then <code>APP_USER</code>, then the email, so tests that set <code>APP_USER=test.user</code> see <code>test.user</code> on acknowledgements.</li>
+  <li>A selectbox's <code>set_value</code> takes the option value (here the run id, such as <code>run-0134</code>), not the formatted label shown in the dropdown.</li>
+  <li><code>st.segmented_control</code> appears as <code>at.button_group</code>, and its <code>set_value</code> takes a list: <code>overview.button_group[0].set_value(["14 days"]).run()</code>.</li>
+</ul>
+</div>
+
+<h3 id="playwright">Functional tests with Playwright</h3>
+<p><a href="https://playwright.dev/python/">Playwright</a> drives a real Chromium browser. <code>tests/e2e/conftest.py</code> starts the app once per test session and the tests then open pages, click and type the way a user would. The server is a separate process, so the fixture hands it its settings as environment variables. The tests' own pytest fixtures do not reach it.</p>
+<span class="file">tests/e2e/conftest.py (shortened)</span>
+<pre><code>@pytest.fixture(scope="session")
+def app_url():
+    port = _free_port()
+    env = {**os.environ, "APP_BACKEND": "memory", "APP_NOW": NOW.isoformat(),
+           "APP_USER": "e2e.user"}
+    process = subprocess.Popen(
+        [sys.executable, "-m", "streamlit", "run", APP_FILE.name,
+         "--server.port", str(port), "--server.headless", "true"],
+        <span class="c"># Run from app/ so Streamlit picks up app/.streamlit/config.toml (the theme).</span>
+        cwd=APP_FILE.parent, env=env, ...
+    )
+    url = f"http://127.0.0.1:{port}"
+    try:
+        _wait_until_healthy(url, process)   <span class="c"># polls /_stcore/health</span>
+        yield url
+    finally:
+        process.terminate()
+
+
+@pytest.fixture(scope="session")
+def base_url(app_url):
+    return app_url</code></pre>
+<p>Overriding pytest-playwright's <code>base_url</code> fixture lets tests call <code>page.goto("/")</code> without knowing the port. Each test gets a new browser page, which is a new Streamlit session with a fresh copy of the seed data.</p>
+<p><code>tests/e2e/test_journey.py</code> has four tests that together follow one user journey:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Test</th><th>What it checks</th></tr></thead>
+  <tbody>
+    <tr><td><code>test_overview_shows_the_metrics</code></td><td>The Overview shows 66 runs and 5 open failures.</td></tr>
+    <tr><td><code>test_status_filter</code></td><td>On Runs, filtering to <em>failed</em> shows "12 of 136 runs".</td></tr>
+    <tr><td><code>test_acknowledge_a_failure</code></td><td>Acknowledging without a note shows the error. With a note it succeeds and the run selector clears.</td></tr>
+    <tr><td><code>test_rerun_then_download_shows_the_queued_run</code></td><td>A rerun disables the Rerun button, and the downloaded CSV has 137 rows including one queued run triggered by <code>e2e.user</code>.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Two helpers deal with how Streamlit widgets behave in a browser. Dropdowns are found by their label as a <em>combobox</em> (the accessibility role for a dropdown), and a text area only sends its value to the server on Ctrl+Enter or when it loses focus:</p>
+<span class="file">tests/e2e/test_journey.py</span>
+<pre><code>def choose_option(page: Page, label: str, option: str | None = None) -&gt; None:
+    """Open a selectbox or multiselect by its label and click an option (the first if None)."""
+    box = page.get_by_role("combobox", name=label)
+    box.click()
+    options = page.get_by_role("option")
+    target = options.first if option is None else options.filter(has_text=option).first
+    expect(target).to_be_visible()
+    target.click()
+    <span class="c"># A multiselect stays open after a pick; close it so it doesn't cover the page.</span>
+    if box.get_attribute("aria-expanded") == "true":
+        page.keyboard.press("Escape")
+
+
+def enter_note(page: Page, text: str) -&gt; None:
+    box = page.locator(".st-key-ack_note textarea")
+    box.fill(text)
+    <span class="c"># Streamlit sends a text area's value on Ctrl+Enter or when it loses focus.</span>
+    box.press("Control+Enter")</code></pre>
+<p>The last test covers what AppTest cannot, the file download:</p>
+<pre><code>def test_rerun_then_download_shows_the_queued_run(page: Page):
+    open_runs(page)
+    choose_option(page, "Failed run")
+
+    page.get_by_role("button", name="Rerun").click()
+    expect(page.get_by_text("as a rerun of run-")).to_be_visible()
+    expect(page.get_by_role("button", name="Rerun")).to_be_disabled()
+
+    with page.expect_download() as download_info:
+        page.get_by_role("button", name="Download CSV").click()
+    download = download_info.value
+
+    assert download.suggested_filename == "pipeline_runs.csv"
+    with open(download.path(), encoding="utf-8") as f:
+        rows = list(csv.DictReader(io.StringIO(f.read())))
+    assert len(rows) == 137
+    queued = [r for r in rows if r["status"] == "queued"]
+    assert len(queued) == 1
+    assert queued[0]["triggered_by"] == "e2e.user"</code></pre>
+<p>A few terms. A <em>locator</em> describes how to find something on the page. <code>get_by_role("button", name="Rerun")</code> finds it the way a screen reader would, which survives styling changes. Streamlit also adds a CSS class <code>st-key-&lt;key&gt;</code> to every widget with a key, which is how <code>enter_note</code> finds the note box. <code>expect(...)</code> keeps retrying until the condition is true or a timeout passes, which matters because Streamlit updates the page a moment after each click. <em>Headless</em> means the browser runs without a visible window, which is the default.</p>
+<p>Playwright here runs against the local app on the memory backend. It does not check anything specific to Snowflake: the packages the warehouse runtime installs, Snowflake sign-in, <code>st.user</code>, or the SQL that reads and writes <code>PIPELINE_RUNS</code>.</p>
+
+<h3 id="compare">Comparison</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th></th><th>Unit tests</th><th>AppTest</th><th>Playwright</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Folder</th><td><code>tests/unit</code></td><td><code>tests/apptest</code></td><td><code>tests/e2e</code></td></tr>
+    <tr><th scope="row">What runs</th><td>One function or class</td><td>The whole script, in the test process, no browser</td><td>The real app server and a real browser</td></tr>
+    <tr><th scope="row">Speed here</th><td>35 tests, well under 1 second</td><td>10 tests, about 3 seconds</td><td>4 tests, about 15 seconds, mostly starting the server and browser</td></tr>
+    <tr><th scope="row">Finds things by</th><td>Calling the code</td><td>Widget <code>key</code> or element type</td><td>Role and label, visible text, or the <code>st-key-*</code> class</td></tr>
+    <tr><th scope="row">Catches</th><td>Wrong calculations, edge cases, rule changes, service actions</td><td>Page crashes, widget wiring, callbacks, messages shown, table and metric contents</td><td>Navigation clicks, file downloads, real rendering, text area and dropdown behaviour, whole journeys</td></tr>
+    <tr><th scope="row">Cannot catch</th><td>Anything on the page</td><td>Rendering, layout, downloads, page link clicks, browser behaviour</td><td>Snowflake runtime, sign-in and backend behaviour</td></tr>
+    <tr><th scope="row">Run it</th><td>Constantly while coding</td><td>While changing a page, and before a PR</td><td>Before a PR and before a release</td></tr>
+  </tbody>
+</table>
+</div>
+<p>None of the three exercise the Snowflake backend (<code>repositories/snowflake.py</code>) or the deploy scripts. Those are checked by hand on the sandbox for now, see <a href="#limits">Limitations and next steps</a>.</p>
+
+<!-- ============================================================ -->
+<h2 id="setup">3. Setup</h2>
+
+<h3 id="architecture">Architecture</h3>
+<p>The same app code runs in two places. On your machine it uses the memory backend and the tests drive it. On the Snowflake sandbox it runs as a Streamlit app object and uses the Snowflake backend.</p>
+<figure>
+  <div class="figure-scroll">
+  <svg class="arch" viewBox="0 0 880 690" role="img" aria-labelledby="arch-title arch-desc">
+    <title id="arch-title">Architecture of the sample app and its tests</title>
+    <desc id="arch-desc">Left: the developer machine with VS Code, uv and the .venv, and pytest running Playwright against a local Streamlit server, AppTest against the pages, and unit tests against services and domain rules. Middle: the app code, pages calling services, services calling domain rules and the repository, which has a memory backend and a Snowflake backend. Right: the Snowflake sandbox with the Streamlit app object on the warehouse runtime, the stage holding the app files, and the PIPELINE_RUNS table.</desc>
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah test" d="M0,0 L10,5 L0,10 z"/></marker>
+      <marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah sf" d="M0,0 L10,5 L0,10 z"/></marker>
+    </defs>
+
+    <!-- zones -->
+    <rect class="zone" x="10" y="40" width="270" height="630" rx="12"/>
+    <text class="zt" x="26" y="68">Developer machine</text>
+    <rect class="zone" x="305" y="40" width="270" height="630" rx="12"/>
+    <text class="zt" x="321" y="68">App code (app/)</text>
+    <rect class="zone" x="600" y="40" width="270" height="630" rx="12"/>
+    <text class="zt" x="616" y="68">Snowflake sandbox</text>
+
+    <!-- developer machine -->
+    <rect class="box" x="30" y="88" width="230" height="48" rx="8"/>
+    <text class="t1" x="145" y="108" text-anchor="middle">VS Code</text>
+    <text class="t2" x="145" y="126" text-anchor="middle">Testing panel, debugger</text>
+    <rect class="box" x="30" y="146" width="230" height="48" rx="8"/>
+    <text class="t1" x="145" y="166" text-anchor="middle">uv + .venv</text>
+    <text class="t2" x="145" y="184" text-anchor="middle">Python 3.11, pinned packages</text>
+
+    <rect class="group" x="30" y="206" width="230" height="320" rx="10"/>
+    <text class="gl" x="44" y="226">pytest</text>
+    <rect class="box test" x="46" y="238" width="198" height="48" rx="8"/>
+    <text class="t1" x="145" y="258" text-anchor="middle">Playwright + Chromium</text>
+    <text class="t2 mono" x="145" y="276" text-anchor="middle">tests/e2e</text>
+    <rect class="box" x="46" y="302" width="198" height="48" rx="8"/>
+    <text class="t1" x="145" y="322" text-anchor="middle">Local streamlit run</text>
+    <text class="t2 mono" x="145" y="340" text-anchor="middle">APP_BACKEND=memory</text>
+    <rect class="box test" x="46" y="382" width="198" height="48" rx="8"/>
+    <text class="t1" x="145" y="402" text-anchor="middle">AppTest (no browser)</text>
+    <text class="t2 mono" x="145" y="420" text-anchor="middle">tests/apptest</text>
+    <rect class="box test" x="46" y="462" width="198" height="48" rx="8"/>
+    <text class="t1" x="145" y="482" text-anchor="middle">Unit tests</text>
+    <text class="t2 mono" x="145" y="500" text-anchor="middle">tests/unit</text>
+    <path class="ln test" d="M145,286 V300" marker-end="url(#aht)"/>
+
+    <text class="t2" x="30" y="560">Slowest tests at the top,</text>
+    <text class="t2" x="30" y="576">fastest at the bottom.</text>
+    <text class="t2" x="30" y="604">No test connects to Snowflake.</text>
+
+    <!-- app code -->
+    <text class="t2" x="321" y="98">One codebase, two backends.</text>
+    <text class="t2" x="321" y="116"><tspan class="mono">config.py</tspan> picks the backend</text>
+    <text class="t2" x="321" y="134">from <tspan class="mono">APP_BACKEND</tspan>, or uses</text>
+    <text class="t2" x="321" y="152">Snowflake when it finds a session.</text>
+
+    <rect class="box" x="325" y="300" width="230" height="60" rx="8"/>
+    <text class="t1" x="440" y="324" text-anchor="middle">Pages</text>
+    <text class="t2 mono" x="440" y="344" text-anchor="middle">streamlit_app.py, views/</text>
+    <rect class="box" x="325" y="390" width="230" height="48" rx="8"/>
+    <text class="t1 mono" x="440" y="410" text-anchor="middle">services/</text>
+    <text class="t2" x="440" y="428" text-anchor="middle">acknowledge, rerun</text>
+    <rect class="box" x="325" y="468" width="200" height="48" rx="8"/>
+    <text class="t1 mono" x="425" y="488" text-anchor="middle">domain/</text>
+    <text class="t2" x="425" y="506" text-anchor="middle">pure rules, no st.*</text>
+
+    <rect class="group" x="325" y="540" width="230" height="114" rx="10"/>
+    <text class="gl mono" x="339" y="560">repositories/</text>
+    <rect class="box" x="335" y="576" width="102" height="62" rx="8"/>
+    <text class="t1" x="386" y="600" text-anchor="middle">Memory</text>
+    <text class="t2 mono" x="386" y="620" text-anchor="middle">runs.csv</text>
+    <rect class="box sf" x="445" y="576" width="102" height="62" rx="8"/>
+    <text class="t1" x="496" y="600" text-anchor="middle">Snowflake</text>
+    <text class="t2" x="496" y="620" text-anchor="middle">bound SQL</text>
+
+    <path class="ln" d="M440,360 V388" marker-end="url(#ah)"/>
+    <path class="ln" d="M425,438 V466" marker-end="url(#ah)"/>
+    <path class="ln" d="M540,438 V538" marker-end="url(#ah)"/>
+
+    <!-- tests to app -->
+    <path class="ln test" d="M244,326 H323" marker-end="url(#aht)"/>
+    <path class="ln test" d="M244,406 L323,352" marker-end="url(#aht)"/>
+    <path class="ln test" d="M244,478 L323,426" marker-end="url(#aht)"/>
+    <path class="ln test" d="M244,490 L323,492" marker-end="url(#aht)"/>
+
+    <!-- snowflake -->
+    <text class="t2 mono" x="616" y="92">role FR_POC_STREAMLIT_TESTS</text>
+    <rect class="group" x="614" y="106" width="242" height="548" rx="10"/>
+    <text class="gl mono" x="628" y="126">POC_STREAMLIT_TESTS_DB</text>
+    <rect class="box sf" x="628" y="140" width="214" height="72" rx="8"/>
+    <text class="t1" x="735" y="162" text-anchor="middle">Streamlit app object</text>
+    <text class="t2" x="735" y="180" text-anchor="middle">warehouse runtime on</text>
+    <text class="t2 mono" x="735" y="198" text-anchor="middle">POC_STREAMLIT_TESTS_WH</text>
+    <rect class="box sf" x="628" y="262" width="214" height="56" rx="8"/>
+    <text class="t1 mono" x="735" y="284" text-anchor="middle">APP_STAGE</text>
+    <text class="t2" x="735" y="304" text-anchor="middle">app files + environment.yml</text>
+    <path class="ln sf" d="M735,262 V214" marker-end="url(#ahs)"/>
+    <text class="t2" x="745" y="244">runs from</text>
+
+    <text class="t2" x="628" y="346">App files are uploaded with</text>
+    <text class="t2" x="628" y="362">PUT by the deploy script.</text>
+    <text class="t2" x="628" y="398">Schema PIPELINE_MONITOR,</text>
+    <text class="t2" x="628" y="414">the table and the stage come</text>
+    <text class="t2" x="628" y="430">from 01_setup.sql.</text>
+
+    <rect class="box sf" x="628" y="576" width="214" height="62" rx="8"/>
+    <text class="t1" x="735" y="600" text-anchor="middle">PIPELINE_RUNS table</text>
+    <text class="t2" x="735" y="620" text-anchor="middle">loaded by the seed script</text>
+
+    <path class="ln sf" d="M555,316 H588 V290 H626" marker-end="url(#ahs)"/>
+    <path class="ln sf" d="M547,607 H626" marker-end="url(#ahs)"/>
+  </svg>
+  </div>
+  <figcaption>Teal arrows show what each test layer drives. Playwright clicks through a browser against a local <code>streamlit run</code>, AppTest runs the pages directly, and unit tests call services and domain rules. Blue arrows are the Snowflake side: the app files are uploaded to a stage, the Streamlit app object runs them, and the Snowflake repository reads and writes <code>PIPELINE_RUNS</code>.</figcaption>
+</figure>
+<p>Inside the app, calls go one way. Pages (<code>views/</code>) hold the Streamlit calls and ask the service for data and actions. The service (<code>services/run_service.py</code>) checks the business rules in <code>domain/rules.py</code> and then calls the repository. The <em>repository</em> is the only code that knows where runs are stored. <code>repositories/base.py</code> defines what it must offer (list runs, add a run, acknowledge a run), and the memory and Snowflake versions both provide exactly that, so the rest of the app cannot tell them apart.</p>
+
+<h3 id="install">Step-by-step setup</h3>
+<ol class="steps">
+  <li><strong>Install uv.</strong> <a href="https://docs.astral.sh/uv/">uv</a> installs Python, creates the virtual environment and installs packages from the lock file. On Windows, in PowerShell:
+<pre><code>winget install --id=astral-sh.uv -e
+uv --version</code></pre>
+  </li>
+  <li><strong>Open a terminal in the repo root</strong> (the folder with <code>pyproject.toml</code>). All commands in this guide run from there unless they say otherwise.</li>
+  <li><strong>Create the environment.</strong>
+<pre><code>uv sync</code></pre>
+  This creates <code>.venv/</code>, installs Python 3.11 if you do not have it, and installs the exact versions in <code>uv.lock</code>: the app's runtime packages plus the <code>dev</code> group (pytest, pytest-playwright, ruff).</li>
+  <li><strong>Install the browser for Playwright.</strong>
+<pre><code>uv run playwright install chromium</code></pre>
+  This downloads a Chromium build that matches the installed Playwright version. You only need to do it once per machine.
+  </li>
+  <li><strong>Check it works.</strong>
+<pre><code>uv run pytest tests/unit</code></pre>
+  You should see every test pass in under a second.</li>
+</ol>
+<p>Snowpark is not installed by default because no test needs it. If you want to run the app locally against Snowflake, install the optional extra with <code>uv sync --extra snowflake</code>.</p>
+
+<h3 id="layout">Folder layout</h3>
+<pre><code>pipeline-run-monitor/
+├── README.md                <span class="c">short version of the commands</span>
+├── pyproject.toml           <span class="c">local dependencies, pytest and ruff settings</span>
+├── uv.lock                  <span class="c">exact versions for every local package</span>
+├── app/                     <span class="c">everything Snowflake runs; uploaded to the stage</span>
+│   ├── streamlit_app.py     <span class="c">entry point: page navigation and sidebar</span>
+│   ├── environment.yml      <span class="c">packages Snowflake installs (warehouse runtime)</span>
+│   ├── .streamlit/config.toml  <span class="c">theme</span>
+│   ├── assets/logo.svg      <span class="c">sidebar logo</span>
+│   ├── data/runs.csv        <span class="c">seed data for the memory backend</span>
+│   ├── views/               <span class="c">pages: overview.py, runs.py</span>
+│   └── pipeline_monitor/
+│       ├── config.py        <span class="c">APP_BACKEND, APP_NOW, APP_USER</span>
+│       ├── bootstrap.py     <span class="c">builds the service with the chosen backend</span>
+│       ├── domain/          <span class="c">models.py and rules.py, no Streamlit</span>
+│       ├── services/        <span class="c">run_service.py: acknowledge, rerun</span>
+│       ├── repositories/    <span class="c">base.py, memory.py, snowflake.py</span>
+│       └── ui/              <span class="c">display helpers, DataFrames, session state</span>
+├── tests/
+│   ├── conftest.py          <span class="c">memory backend, fixed clock and user for every test</span>
+│   ├── unit/                <span class="c">rules, service, seed file checks</span>
+│   ├── apptest/             <span class="c">page tests with streamlit.testing.v1</span>
+│   └── e2e/                 <span class="c">Playwright tests and the local server fixture</span>
+├── scripts/generate_seed.py <span class="c">writes runs.csv and the seed SQL from one source</span>
+├── deploy/sql/              <span class="c">01_setup, 02_seed, 03_deploy for the sandbox</span>
+└── docs/index.html          <span class="c">this guide</span></code></pre>
+<p>The rule of thumb: anything under <code>app/</code> ships to Snowflake, and everything else stays on your machine.</p>
+
+<h3 id="versions">Why versions are pinned</h3>
+<p>On the warehouse runtime, Snowflake installs the packages listed in <code>app/environment.yml</code> from the Snowflake Anaconda channel, and only versions published on that channel are available. The app runs on Python 3.11 there. To make local tests meaningful, the local environment uses the same versions:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Package</th><th>Version</th><th>Pinned in</th></tr></thead>
+  <tbody>
+    <tr><td>Python</td><td>3.11</td><td><code>requires-python</code> in <code>pyproject.toml</code></td></tr>
+    <tr><td>streamlit</td><td>1.52.2</td><td rowspan="3"><code>pyproject.toml</code> and <code>app/environment.yml</code></td></tr>
+    <tr><td>pandas</td><td>2.2.3</td></tr>
+    <tr><td>altair</td><td>5.5.0</td></tr>
+  </tbody>
+</table>
+</div>
+<p><code>environment.yml</code> is what Snowflake reads. <code>pyproject.toml</code> and <code>uv.lock</code> are for your machine only and Snowflake ignores them. The two must agree, otherwise you are testing against a different Streamlit from the one your users get.</p>
+<p>To change a version: check that it exists on the Snowflake channel (in Snowsight's package picker, or by querying <code>INFORMATION_SCHEMA.PACKAGES</code> in the sandbox database), change it in both files, run <code>uv lock</code>, run all three test layers and redeploy. Packages that these depend on (their transitive dependencies) can still resolve to slightly different versions in Snowflake than in <code>uv.lock</code>. That is rarely a problem, and the sandbox check before release is there to catch it.</p>
+
+<!-- ============================================================ -->
+<h2 id="develop">4. How to develop and test</h2>
+
+<h3 id="vscode">The loop in VS Code</h3>
+<ol class="steps">
+  <li><strong>Open the folder.</strong> File, Open Folder, and choose the repo root. Install the Python extension from Microsoft if VS Code suggests it.</li>
+  <li><strong>Select the interpreter.</strong> Open the Command Palette (Ctrl+Shift+P), run <em>Python: Select Interpreter</em> and choose <code>.venv\Scripts\python.exe</code>. New terminals then use the project's environment.</li>
+  <li><strong>Turn on the Testing panel.</strong> Click the flask icon in the left bar, then <em>Configure Python Tests</em>, choose <em>pytest</em> and the root folder. VS Code reads the settings in <code>pyproject.toml</code> (test folder <code>tests</code>, and <code>app</code> on the import path), so tests appear grouped by folder. Click the play icon next to a test, a file or a folder to run it.</li>
+  <li><strong>Debug a test.</strong> Click in the gutter left of a line number to set a breakpoint, for example inside <code>acknowledge_blocker</code> in <code>domain/rules.py</code>. Then right-click the test's play icon and choose <em>Debug Test</em>. Execution stops at the breakpoint and you can inspect variables or step line by line. AppTest runs your page in the test process, so a breakpoint in <code>views/runs.py</code> also stops during an AppTest.</li>
+  <li><strong>Debug a browser test.</strong> Run it with <code>--headed --slowmo 300</code> to watch the browser, or add <code>page.pause()</code> in the test to open the Playwright Inspector at that point.</li>
+</ol>
+<p>The everyday loop is short: change code, run the nearest unit or AppTest test, and run the browser tests once the change works.</p>
+
+<h3 id="run-app">Running the app locally</h3>
+<p>Streamlit reads <code>.streamlit/config.toml</code> from the folder you start it in, and the theme lives in <code>app/.streamlit/config.toml</code>. Start the app from <code>app/</code> to get the theme:</p>
+<pre><code>cd app
+uv run streamlit run streamlit_app.py</code></pre>
+<p>It opens at <code>http://localhost:8501</code>. <code>uv run</code> finds the project from the parent folder, so this works from <code>app/</code>. Running <code>uv run streamlit run app/streamlit_app.py</code> from the repo root also works, but with Streamlit's default theme. The sidebar shows which backend and clock the app is using. Save a file and Streamlit offers to rerun with your change.</p>
+<p>To run the app under the VS Code debugger, add a launch configuration to <code>.vscode/launch.json</code>:</p>
+<pre><code>{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Streamlit app (memory backend)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": ["run", "streamlit_app.py"],
+      "cwd": "${workspaceFolder}/app",
+      "env": { "APP_BACKEND": "memory" }
+    }
+  ]
+}</code></pre>
+
+<h3 id="env">Environment variables</h3>
+<p><code>app/pipeline_monitor/config.py</code> reads three settings from environment variables each time it needs them:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Variable</th><th>Values</th><th>Default</th></tr></thead>
+  <tbody>
+    <tr><td><code>APP_BACKEND</code></td><td><code>memory</code> or <code>snowflake</code>. Anything else is an error.</td><td><code>snowflake</code> inside Streamlit in Snowflake, <code>memory</code> everywhere else</td></tr>
+    <tr><td><code>APP_NOW</code></td><td>An ISO timestamp that fixes the app clock, for example <code>2026-01-15T09:00:00</code></td><td>15 Jan 2026 09:00 on the memory backend (the moment the seed data was generated around), the real time on Snowflake</td></tr>
+    <tr><td><code>APP_USER</code></td><td>The user name recorded on acknowledgements and reruns when there is no Snowflake sign-in. The app uses the Snowflake user name if there is one, then <code>APP_USER</code>, then any email Streamlit reports.</td><td><code>local.developer</code></td></tr>
+  </tbody>
+</table>
+</div>
+<p>In PowerShell, set a variable for the current terminal and then start the app:</p>
+<pre><code>$env:APP_NOW = "2026-01-10T09:00:00"
+$env:APP_USER = "your.name"
+uv run streamlit run streamlit_app.py
+Remove-Item Env:APP_NOW</code></pre>
+<p>In Git Bash the same is <code>APP_NOW=2026-01-10T09:00:00 uv run streamlit run streamlit_app.py</code>. Tests set all three themselves (<code>tests/conftest.py</code> for unit and AppTest, <code>tests/e2e/conftest.py</code> for the browser server), so you do not need to set anything to run them.</p>
+
+<h3 id="example">Worked example: adding a feature with tests at each layer</h3>
+<p>Say users want a <em>Hide acknowledged</em> switch on the Runs page that removes failures someone has already dealt with. This is not in the app. It is here to show where each piece and each test goes.</p>
+<p><strong>Step 1: the rule, with a unit test first.</strong> The filtering logic belongs in <code>domain/rules.py</code>, next to <code>filter_runs</code>. Write the test before the code, watch it fail, then make it pass.</p>
+<span class="file">tests/unit/test_rules.py</span>
+<pre><code>class TestFilterRuns:
+    ...
+    def test_hide_acknowledged(self):
+        runs = [make_run("open"), make_run("done", acknowledged_by="someone")]
+        result = rules.filter_runs(runs, hide_acknowledged=True)
+        assert [r.run_id for r in result] == ["open"]</code></pre>
+<span class="file">app/pipeline_monitor/domain/rules.py</span>
+<pre><code>def filter_runs(runs, jobs=None, statuses=None, hide_acknowledged=False) -&gt; list[Run]:
+    return [
+        r
+        for r in runs
+        if (not jobs or r.job_name in jobs)
+        and (not statuses or r.status in statuses)
+        and not (hide_acknowledged and r.is_acknowledged)
+    ]</code></pre>
+<p><strong>Step 2: the widget, with an AppTest.</strong> Add a toggle with a key in <code>views/runs.py</code> and pass its value to the rule. The page itself stays a thin layer of Streamlit calls.</p>
+<span class="file">app/views/runs.py</span>
+<pre><code>hide_ack = st.toggle("Hide acknowledged", key="filter_hide_ack")
+shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged=hide_ack))</code></pre>
+<span class="file">tests/apptest/test_runs_page.py</span>
+<pre><code>def test_hide_acknowledged_leaves_only_open_failures(runs_page):
+    runs_page.multiselect(key="filter_statuses").set_value([FAILED]).run()
+    runs_page.toggle(key="filter_hide_ack").set_value(True).run()
+
+    assert table(runs_page)["acknowledged_by"].isna().all()
+    assert len(table(runs_page)) == 5</code></pre>
+<p>The seed data has 12 failed runs, of which 5 are still open, so the expected count is known in advance.</p>
+<p><strong>Step 3: decide whether a browser test is needed.</strong> Only add one when the browser matters. A toggle that filters a table is covered by AppTest. If the feature changed what the CSV download contains, extend the existing download test in <code>tests/e2e/</code> instead of writing a new journey.</p>
+<p><strong>Step 4: run everything</strong> with <code>uv run pytest</code>, then open the app locally and try it once by hand.</p>
+
+<h3 id="conventions">Conventions that make apps testable</h3>
+<dl class="terms">
+  <dt>Keep logic out of <code>st.*</code> calls</dt>
+  <dd>Calculations and decisions live in plain functions in <code>domain/</code> and <code>services/</code>. Pages only lay out widgets and display results. Plain functions can be unit tested in milliseconds; logic buried inside a page can only be reached through AppTest or a browser.</dd>
+  <dt>Put all data access behind a repository</dt>
+  <dd>Pages and services never write SQL. They call the repository, and <code>bootstrap.py</code> decides whether that is the memory or Snowflake version. That is what lets every test run without Snowflake.</dd>
+  <dt>Give every widget a key</dt>
+  <dd><code>key="filter_statuses"</code> lets AppTest find the widget with <code>at.multiselect(key="filter_statuses")</code> and Playwright with <code>.st-key-filter_statuses</code>. Finding widgets by position (<code>at.button[2]</code>) breaks as soon as someone adds a button above it.</dd>
+  <dt>Use a fixed clock and fixed seed data</dt>
+  <dd>The app reads the time through <code>config.now()</code>, which <code>APP_NOW</code> can pin, and the service takes its clock as an argument. The seed data in <code>app/data/runs.csv</code> is generated by <code>scripts/generate_seed.py</code> with a fixed random seed. Together these make the numbers on screen the same on every machine and every day, so tests can assert exact values like 136 runs and 5 open failures. If you regenerate the seed with different settings, expect to update those numbers in the tests.</dd>
+  <dt>Use callbacks for actions</dt>
+  <dd>Buttons call a function through <code>on_click</code> (see <code>_acknowledge</code> and <code>_rerun</code> in <code>views/runs.py</code>). Streamlit runs the callback before it redraws the page, so the page always shows the result of the action, and the callback can store a message to show on that redraw. Tests then check the visible outcome: a success or error message and the updated table.</dd>
+  <dt>One service per session</dt>
+  <dd><code>ui/state.py</code> keeps the service in <code>st.session_state</code>. With the memory backend, every browser tab and every test gets its own copy of the seed data, so tests cannot affect each other.</dd>
+</dl>
+
+<h3 id="commands">Commands</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>uv run pytest tests/unit</code></td><td>Unit tests only. Run constantly while coding.</td></tr>
+    <tr><td><code>uv run pytest tests/apptest</code></td><td>AppTest page tests.</td></tr>
+    <tr><td><code>uv run pytest tests/e2e</code></td><td>Browser tests, headless. Starts and stops the local app for you.</td></tr>
+    <tr><td><code>uv run pytest tests/e2e --headed --slowmo 300</code></td><td>Same, with a visible browser that pauses 300 ms between actions so you can follow it.</td></tr>
+    <tr><td><code>uv run pytest tests/e2e --tracing retain-on-failure</code></td><td>Keeps a trace of every failed browser test in <code>test-results/</code>. Open one with <code>uv run playwright show-trace &lt;path to trace.zip&gt;</code> to replay it step by step.</td></tr>
+    <tr><td><code>uv run pytest</code></td><td>Everything. Run before a pull request.</td></tr>
+    <tr><td><code>uv run pytest -m "not e2e"</code></td><td>Everything except the browser tests (they carry the <code>e2e</code> marker).</td></tr>
+    <tr><td><code>uv run pytest -k acknowledge</code></td><td>Only tests whose name contains "acknowledge".</td></tr>
+    <tr><td><code>uv run ruff check .</code></td><td>Lint (style and common mistakes).</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="codegen">Recording a first browser test</h3>
+<p>Playwright can write a first draft of a test while you click. Start the app in one terminal (see <a href="#run-app">Running the app locally</a>), then in a second terminal:</p>
+<pre><code>uv run playwright codegen http://localhost:8501</code></pre>
+<p>A browser and a code window open. Click through what you want to test and the code window records each step. Choose <em>Python</em> and <em>Pytest</em> as the target, copy the result into a file in <code>tests/e2e/</code>, then tidy it:</p>
+<ul>
+  <li>Replace <code>page.goto("http://localhost:8501/")</code> with <code>page.goto("/")</code>. The fixture supplies the address of the server it started.</li>
+  <li>Swap fragile locators (long CSS paths, generated ids) for <code>get_by_role</code>, <code>get_by_text</code> or <code>.st-key-&lt;key&gt;</code>.</li>
+  <li>Add <code>expect(...)</code> checks. Codegen records actions but rarely the outcome you care about.</li>
+  <li>Add <code>pytestmark = pytest.mark.e2e</code> at the top, as in the existing file.</li>
+</ul>
+
+<h3 id="deploy">Deploying to the Snowflake sandbox</h3>
+<p>The same <code>app/</code> folder is deployed to the sandbox using the scripts in <code>deploy/sql/</code>, run in number order. Each script starts by switching to role <code>FR_POC_STREAMLIT_TESTS</code>, warehouse <code>POC_STREAMLIT_TESTS_WH</code> and database <code>POC_STREAMLIT_TESTS_DB</code>.</p>
+<div class="note"><p>None of these scripts has been run on the sandbox yet. Treat the first deploy as a trial and review the object names with the sandbox owner before running <code>01_setup.sql</code>.</p></div>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Script</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>01_setup.sql</code></td><td>Creates schema <code>PIPELINE_MONITOR</code>, the <code>PIPELINE_RUNS</code> table and stage <code>APP_STAGE</code>, which holds the app files. Run once.</td></tr>
+    <tr><td><code>02_seed.sql</code></td><td>Empties <code>PIPELINE_RUNS</code> and loads the same fictional runs as <code>runs.csv</code>. Generated by <code>scripts/generate_seed.py</code>, so do not edit it by hand. Times are relative to the current UTC time when you run it, so the data looks recent.</td></tr>
+    <tr><td><code>03_deploy.sql</code></td><td>Uploads the files under <code>app/</code> to <code>APP_STAGE</code> with <code>PUT</code>, then runs <code>CREATE STREAMLIT</code> from that stage with <code>streamlit_app.py</code> as the main file and <code>POC_STREAMLIT_TESTS_WH</code> as the query warehouse. With no compute pool, the app runs on the warehouse runtime.</td></tr>
+  </tbody>
+</table>
+</div>
+<p><code>PUT</code> uploads files from your machine, so it only works from a command-line client. Snowsight worksheets cannot run it. Use Snowflake CLI from the repo root, because the <code>PUT</code> paths are relative to it:</p>
+<pre><code>snow sql -f deploy/sql/03_deploy.sql</code></pre>
+<p>The other two scripts can run the same way or from a worksheet. If Snowsight then says the app has no live version, the comment at the end of <code>03_deploy.sql</code> has the command to add one. If you add a new folder under <code>app/</code>, add a <code>PUT</code> line for it too, or Snowflake will not have those files.</p>
+<p>After deploying, open the app in Snowsight and check by hand that the sidebar says <em>Backend: snowflake</em>, that both pages load, and that acknowledging and rerunning a failed run work and appear in <code>PIPELINE_RUNS</code>. The counts will not exactly match the test numbers: the sandbox uses the real clock, and the Overview window is counted in calendar days.</p>
+
+<!-- ============================================================ -->
+<h2 id="limits">5. Limitations and next steps</h2>
+<ul>
+  <li><strong>No CI yet.</strong> Tests only run when someone runs them. The next step is a pipeline that runs unit and AppTest tests on every pull request, with the browser tests after installing Chromium on the runner.</li>
+  <li><strong>Browser tests run against the local app.</strong> Opening the app on Streamlit in Snowflake means signing in through Snowflake SSO, which needs its own handling (a stored sign-in or a dedicated test identity) before Playwright can run there.</li>
+  <li><strong>The Snowflake backend is checked by hand.</strong> <code>repositories/snowflake.py</code> and the deploy scripts are exercised manually on the sandbox, and that first manual run has not happened yet. A later layer could run a few integration tests against a throwaway schema in the sandbox, skipped by default.</li>
+  <li><strong>Transitive package versions can differ.</strong> The main packages are pinned to match Snowflake, but their dependencies are resolved separately locally and in Snowflake, which the sandbox check covers for now.</li>
+</ul>
+<p class="footer">Pipeline Run Monitor sample app. All data in it is fictional.</p>
+</main>
+</div>
+</body>
+</html>

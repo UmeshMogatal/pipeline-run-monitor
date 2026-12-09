@@ -1,0 +1,40 @@
+# Light theme pinned so dropdowns and dialogs don't follow the viewer's OS dark mode.
+# Built-in font only: Streamlit in Snowflake blocks external font downloads.
+# Palette: dark ink, grey body text, lime accent. Lime is too light to carry white
+# button text, so primary is the dark ink and lime appears in headers and the logo.
+[theme]
+base = "light"
+font = "sans-serif"
+primaryColor = "#1F242F"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#F2F3F9"
+textColor = "#1F242F"
+borderColor = "#E5E8EE"
+showWidgetBorder = true
+baseRadius = "4px"
+buttonRadius = "3px"
+baseFontSize = 15
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+linkColor = "#1F242F"
+linkUnderline = false
+
+redColor = "#D92D43"
+greenColor = "#3D7A1F"
+blueColor = "#4B2EB6"
+orangeColor = "#B54708"
+grayColor = "#5D6471"
+
+chartCategoricalColors = ["#1F242F", "#D92D43", "#4B2EB6", "#B54708", "#5D6471"]
+dataframeBorderColor = "#D1D5DB"
+dataframeHeaderBackgroundColor = "#EEFB87"
+
+[theme.sidebar]
+backgroundColor = "#F2F3F9"
+secondaryBackgroundColor = "#ffffff"
+borderColor = "#E5E8EE"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

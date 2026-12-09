@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="40" viewBox="0 0 260 40">
+  <rect x="2" y="4" width="32" height="32" rx="6" fill="#1F242F"/>
+  <polyline points="8,26 14,20 19,24 26,13 30,16" fill="none" stroke="#EEFB87" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="44" y="26" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1F242F">Pipeline Run Monitor</text>
+</svg>
