@@ -4,7 +4,8 @@ A small Streamlit app for demonstrating how to test Streamlit in Snowflake apps.
 runs of five fictional data pipeline jobs and lets you acknowledge failures, queue reruns
 and download runs as CSV. All data is made up.
 
-The full guide is in [docs/index.html](docs/index.html).
+The full guide is in [docs/index.html](docs/index.html). New to the project? Read
+[docs/COLLABORATING.md](docs/COLLABORATING.md) for the status and setup steps.
 
 ## Run it locally
 
