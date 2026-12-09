@@ -12,7 +12,7 @@ def build_service() -> RunService:
         if session is None:
             from snowflake.snowpark import Session
 
-            session = Session.builder.getOrCreate()
+            session = Session.builder.configs(config.local_connection_params()).getOrCreate()
         repository = SnowflakeRunRepository(session)
     else:
         repository = MemoryRunRepository.from_seed(config.SEED_FILE)

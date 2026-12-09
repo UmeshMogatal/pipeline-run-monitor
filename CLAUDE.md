@@ -64,7 +64,7 @@ app/                        everything uploaded to Snowflake
     ui/                     state.py (service per session, user, flash), components.py, frames.py
   data/runs.csv             seed for the memory backend (generated)
 scripts/generate_seed.py
-deploy/sql/                 01_setup.sql, 02_seed.sql (generated), 03_deploy.sql
+deploy/sql/                 01_setup.sql, 02_seed.sql (generated), 03a_git_integration.sql, 03_deploy.sql
 tests/                      unit/, apptest/, e2e/, conftest.py
 docs/index.html             testing guide
 ```
@@ -107,10 +107,14 @@ docs/index.html             testing guide
 - Only the sandbox: role `FR_POC_STREAMLIT_TESTS`, warehouse `POC_STREAMLIT_TESTS_WH`,
   database `POC_STREAMLIT_TESTS_DB`, schema `PIPELINE_MONITOR`, table `PIPELINE_RUNS`,
   stage `APP_STAGE`, app `PIPELINE_RUN_MONITOR`. Don't connect to any other account.
-- Ask before running anything against the sandbox. None of the deploy scripts has been
-  run yet.
-- `03_deploy.sql` uploads each folder with its own `PUT` line. A new folder under `app/`
-  needs a new line.
+- Ask before running anything against the sandbox. `01_setup.sql` and `02_seed.sql` have
+  been run. `03a_git_integration.sql` needs an account administrator, and
+  `03_deploy.sql` has not been run yet.
+- The app is deployed from GitHub: `03_deploy.sql` creates a Git repository object,
+  fetches it and creates the Streamlit app from `app/` on `main`. Push before deploying.
+  Everything under `app/` is picked up, so a new folder needs no script change.
+- Local Snowflake credentials live in `app/.streamlit/secrets.toml` (git-ignored). Copy
+  `secrets.toml.example` to create it. The `user` value is the login name.
 - SQL binds every value with `?` parameters. Never format values into SQL text.
 
 ## Style

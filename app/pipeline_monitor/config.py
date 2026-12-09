@@ -30,6 +30,27 @@ def active_session():
         return None
 
 
+def local_connection_params() -> dict:
+    """Connection settings from [connections.snowflake] in .streamlit/secrets.toml.
+
+    Only used when running locally against Snowflake; inside Streamlit in Snowflake the
+    session is provided and this is not called.
+    """
+    import streamlit as st
+
+    try:
+        params = dict(st.secrets["connections"]["snowflake"])
+    except (KeyError, FileNotFoundError):
+        raise RuntimeError(
+            "No Snowflake credentials found. Copy app/.streamlit/secrets.toml.example to "
+            "app/.streamlit/secrets.toml and fill it in."
+        ) from None
+    missing = [k for k in ("account", "user", "token") if not params.get(k)]
+    if missing:
+        raise RuntimeError(f"secrets.toml is missing values for: {', '.join(missing)}.")
+    return params
+
+
 def backend() -> str:
     chosen = os.environ.get("APP_BACKEND", "").strip().lower()
     if chosen in (MEMORY, SNOWFLAKE):

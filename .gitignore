@@ -5,3 +5,6 @@ __pycache__/
 test-results/
 .streamlit/secrets.toml
 app/.streamlit/secrets.toml
+.env
+.env.*
+!.env.example

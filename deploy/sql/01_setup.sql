@@ -1,5 +1,4 @@
 -- One-time setup in the Snowflake sandbox. Run as the sandbox role.
--- Not yet run: review the names with the sandbox owner first.
 use role FR_POC_STREAMLIT_TESTS;
 use warehouse POC_STREAMLIT_TESTS_WH;
 use database POC_STREAMLIT_TESTS_DB;
