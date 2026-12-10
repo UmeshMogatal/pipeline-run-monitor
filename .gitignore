@@ -8,3 +8,6 @@ app/.streamlit/secrets.toml
 .env
 .env.*
 !.env.example
+
+# Personal notes, drafts and screenshots (not shared)
+personal/
