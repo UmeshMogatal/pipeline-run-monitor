@@ -45,7 +45,7 @@ with table_col.container(border=True):
         statuses = st.multiselect(
             "Status", STATUSES, placeholder="All statuses", key="filter_statuses"
         )
-    shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses))
+    shown = runs_frame(rules.filter_runs(all_runs, None, statuses))
     st.dataframe(
         style_status(shown),
         hide_index=True,
