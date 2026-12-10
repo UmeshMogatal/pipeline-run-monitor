@@ -13,7 +13,7 @@ runs as CSV.
 - All data is invented. Never add client data, client names or client branding.
 - The audience is data engineers in general, so keep docs free of any one client's
   environment (proxies, certificates, account names other than the sandbox below).
-- The testing guide is `docs/index.html`; `README.md` has the short version.
+- The testing guide is `docs/streamlit-testing-guide.html`; `README.md` has the short version.
 
 ## Runtime and versions
 
@@ -66,7 +66,7 @@ app/                        everything uploaded to Snowflake
 scripts/generate_seed.py
 deploy/sql/                 01_setup.sql, 02_seed.sql (generated), 03a_git_integration.sql, 03_deploy.sql
 tests/                      unit/, apptest/, e2e/, conftest.py
-docs/index.html             testing guide
+docs/streamlit-testing-guide.html  testing guide
 ```
 
 ## Architecture rules
@@ -123,6 +123,6 @@ docs/index.html             testing guide
 - Design: dark ink `#1F242F`, grey text `#5D6471`, lime accent `#EEFB87`, borders
   `#E5E8EE`. The app gets this from `config.toml` (lime is too light for white button
   text, so primary is the ink colour). Prefer native Streamlit layout and theme over CSS.
-- `docs/index.html` uses the same palette: lime banner rule and table headers, ink
+- `docs/streamlit-testing-guide.html` uses the same palette: lime banner rule and table headers, ink
   headings, no external resources, works at phone width.
 - Writing: sentence case, plain language, no em dashes.

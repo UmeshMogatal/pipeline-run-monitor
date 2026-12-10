@@ -4,8 +4,9 @@ A small Streamlit app for demonstrating how to test Streamlit in Snowflake apps.
 runs of five fictional data pipeline jobs and lets you acknowledge failures, queue reruns
 and download runs as CSV. All data is made up.
 
-The full guide is in [docs/index.html](docs/index.html). New to the project? Read
-[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for the status and setup steps.
+The full guide is in [docs/streamlit-testing-guide.html](docs/streamlit-testing-guide.html).
+New to the project? Read [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for the status
+and setup steps.
 
 ## Run it locally
 
@@ -45,7 +46,7 @@ app/                     everything uploaded to Snowflake
 scripts/generate_seed.py regenerates runs.csv and deploy/sql/02_seed.sql
 deploy/sql/              sandbox setup, seed and deploy scripts
 tests/                   unit/, apptest/, e2e/
-docs/index.html          testing guide
+docs/streamlit-testing-guide.html  testing guide
 ```
 
 Versions in `pyproject.toml` match `app/environment.yml`, so local runs use the same

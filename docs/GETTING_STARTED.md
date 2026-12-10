@@ -11,7 +11,7 @@ Streamlit AppTest and Playwright. It shows runs of five fictional pipeline jobs 
 a user acknowledge failures, queue reruns and download runs as CSV. All data is invented.
 
 - Repo: https://github.com/UmeshMogatal/pipeline-run-monitor (public, branch `main`)
-- Testing guide: [docs/index.html](index.html). Short version: [README.md](../README.md).
+- Testing guide: [docs/streamlit-testing-guide.html](streamlit-testing-guide.html). Short version: [README.md](../README.md).
 - Conventions and architecture rules: [CLAUDE.md](../CLAUDE.md)
 
 ## Status
