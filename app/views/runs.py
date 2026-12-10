@@ -71,7 +71,7 @@ with table_col.container(border=True):
         st.download_button(
             "Download CSV",
             data=shown.to_csv(index=False).encode("utf-8"),
-            file_name="pipeline_runs.csv",
+            file_name="runs.csv",
             mime="text/csv",
             icon=":material/download:",
             key="download_runs",
