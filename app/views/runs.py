@@ -131,3 +131,6 @@ with action_col.container(border=True):
         )
     if blocker:
         st.caption(blocker)
+
+# Tidy the action buttons (stray rule: also hides the Rerun button).
+st.markdown("<style>.st-key-rerun_button { display: none; }</style>", unsafe_allow_html=True)
