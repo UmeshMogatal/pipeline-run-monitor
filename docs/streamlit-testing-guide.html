@@ -555,7 +555,7 @@ uv --version</code></pre>
 ├── pyproject.toml           <span class="c">local dependencies, pytest and ruff settings</span>
 ├── uv.lock                  <span class="c">exact versions for every local package</span>
 ├── app/                     <span class="c">everything Snowflake runs; uploaded to the stage</span>
-│   ├── streamlit_app.py     <span class="c">entry point: page navigation and sidebar</span>
+│   ├── streamlit_app.py     <span class="c">entry point: page navigation and logo</span>
 │   ├── environment.yml      <span class="c">packages Snowflake installs (warehouse runtime)</span>
 │   ├── .streamlit/config.toml  <span class="c">theme</span>
 │   ├── assets/logo.svg      <span class="c">sidebar logo</span>
@@ -611,7 +611,7 @@ uv --version</code></pre>
 <p>Streamlit reads <code>.streamlit/config.toml</code> from the folder you start it in, and the theme lives in <code>app/.streamlit/config.toml</code>. Start the app from <code>app/</code> to get the theme:</p>
 <pre><code>cd app
 uv run streamlit run streamlit_app.py</code></pre>
-<p>It opens at <code>http://localhost:8501</code>. <code>uv run</code> finds the project from the parent folder, so this works from <code>app/</code>. Running <code>uv run streamlit run app/streamlit_app.py</code> from the repo root also works, but with Streamlit's default theme. The sidebar shows which backend and clock the app is using. Save a file and Streamlit offers to rerun with your change.</p>
+<p>It opens at <code>http://localhost:8501</code>. <code>uv run</code> finds the project from the parent folder, so this works from <code>app/</code>. Running <code>uv run streamlit run app/streamlit_app.py</code> from the repo root also works, but with Streamlit's default theme. Save a file and Streamlit offers to rerun with your change.</p>
 <p>To run the app under the VS Code debugger, add a launch configuration to <code>.vscode/launch.json</code>:</p>
 <pre><code>{
   "version": "0.2.0",
@@ -741,7 +741,7 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
 </table>
 </div>
 <p>Snowflake reads the code from GitHub, so push to <code>main</code> before you deploy. To update the app after a push, run <code>03_deploy.sql</code> again: it fetches the new commits and recreates the app. All the scripts can run from a worksheet or with Snowflake CLI. If Snowsight says the app has no live version, the comment at the end of <code>03_deploy.sql</code> has the command to add one. Anything outside <code>app/</code>, such as tests and local secrets, is never read by Snowflake.</p>
-<p>After deploying, open the app in Snowsight and check by hand that the sidebar says <em>Backend: snowflake</em>, that both pages load, and that acknowledging and rerunning a failed run work and appear in <code>PIPELINE_RUNS</code>. The counts will not exactly match the test numbers: the sandbox uses the real clock, and the Overview window is counted in calendar days.</p>
+<p>After deploying, open the app in Snowsight and check by hand that both pages load, and that acknowledging and rerunning a failed run work and appear in <code>PIPELINE_RUNS</code>. The counts will not exactly match the test numbers: the sandbox uses the real clock, and the Overview window is counted in calendar days.</p>
 
 <!-- ============================================================ -->
 <h2 id="limits">5. Limitations and next steps</h2>

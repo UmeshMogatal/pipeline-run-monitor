@@ -93,6 +93,9 @@ docs/streamlit-testing-guide.html  testing guide
   and label, falling back to the `.st-key-<key>` class.
 - Tests never touch Snowflake. The root `tests/conftest.py` forces `APP_BACKEND=memory`,
   pins `APP_NOW` and sets `APP_USER=test.user` for every test.
+- CI (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request:
+  lint, unit and AppTest, and Playwright, as three jobs. It uses no secrets, so keep
+  Snowflake out of the tests.
 - Expected numbers in tests come from the seed (136 runs, 12 failed, 5 open, 66 in the
   last 7 days). If you change the seed generator, rerun it and update those numbers.
 - AppTest quirks: it fakes `st.user` with `test@example.com`; selectbox `set_value`
