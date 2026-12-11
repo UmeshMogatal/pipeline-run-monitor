@@ -5,17 +5,42 @@ is a new Streamlit session, so each test starts from the same seed data.
 """
 
 import os
+import re
 import socket
 import subprocess
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
 import pytest
 
 from tests.conftest import APP_FILE, NOW
 
 STARTUP_TIMEOUT_SECONDS = 60
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if report.when != "call" or not report.failed:
+        return
+
+    page = item.funcargs.get("page")
+    if page is None or page.is_closed():
+        return
+
+    screenshot_dir = Path("test-results") / "screenshots"
+    screenshot_dir.mkdir(parents=True, exist_ok=True)
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", item.nodeid)
+    screenshot_path = screenshot_dir / f"{name}.png"
+    try:
+        page.screenshot(path=str(screenshot_path), full_page=True)
+    except Exception as error:
+        print(f"\nCould not save failure screenshot: {error}")
+    else:
+        print(f"\nFailure screenshot saved: {screenshot_path.resolve()}")
 
 
 def _free_port() -> int:
