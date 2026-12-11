@@ -94,7 +94,7 @@ def acknowledge_blocker(run: Run, note: str | None) -> str | None:
     text = (note or "").strip()
     if not text:
         return "Add a note saying what happened before acknowledging."
-    if len(text) > MAX_NOTE_LENGTH:
+    if len(text) >= MAX_NOTE_LENGTH:
         return f"Keep the note to {MAX_NOTE_LENGTH} characters or fewer."
     return None
 
