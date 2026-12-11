@@ -170,7 +170,7 @@
     <div>
       <h1 class="cover-title">Streamlit testing guide</h1>
       <p class="cover-subtitle">Unit tests, AppTest and Playwright for Streamlit in Snowflake apps</p>
-      <p class="cover-meta">For data engineers at Accordion who are new to app testing. First version, December 2026.</p>
+      <p class="cover-meta">For data engineers who are new to app testing. First version, December 2026.</p>
     </div>
   </div>
 </div>
@@ -266,7 +266,7 @@
   </tbody>
 </table>
 </div>
-<div class="note"><p>CI (a server that runs the tests automatically on every pull request) is not configured yet. Until it is, run the tests locally before you open a pull request. This guide shows how.</p></div>
+<div class="note"><p>GitHub Actions runs lint, unit and AppTest checks, and Playwright browser tests on every pull request. Pushes to <code>main</code> run the same workflow. Run the tests locally before opening a pull request; CI is a second check, not a replacement for the development loop.</p></div>
 
 <!-- ============================================================ -->
 <h2 id="types">2. Test types covered and why</h2>
@@ -314,6 +314,7 @@
 
 <h3 id="playwright">Functional tests with Playwright</h3>
 <p><a href="https://playwright.dev/python/">Playwright</a> drives a real Chromium browser. <code>tests/e2e/conftest.py</code> starts the app once per test session and the tests then open pages, click and type the way a user would. The server is a separate process, so the fixture hands it its settings as environment variables. The tests' own pytest fixtures do not reach it.</p>
+<p>When an E2E test fails during execution, the fixture saves a full-page screenshot under <code>test-results/screenshots/</code> and prints its path. GitHub Actions uploads <code>test-results/</code> as an artifact when the Playwright job fails.</p>
 <span class="file">tests/e2e/conftest.py (shortened)</span>
 <pre><code>@pytest.fixture(scope="session")
 def app_url():
@@ -525,7 +526,7 @@ def enter_note(page: Page, text: str) -&gt; None:
     <path class="ln sf" d="M547,607 H626" marker-end="url(#ahs)"/>
   </svg>
   </div>
-  <figcaption>Teal arrows show what each test layer drives. Playwright clicks through a browser against a local <code>streamlit run</code>, AppTest runs the pages directly, and unit tests call services and domain rules. Blue arrows are the Snowflake side: the app files are uploaded to a stage, the Streamlit app object runs them, and the Snowflake repository reads and writes <code>PIPELINE_RUNS</code>.</figcaption>
+  <figcaption>Dark arrows show what each test layer drives. Playwright clicks through a browser against a local <code>streamlit run</code>, AppTest runs the pages directly, and unit tests call services and domain rules. Purple arrows are the Snowflake side: the app files are uploaded to a stage, the Streamlit app object runs them, and the Snowflake repository reads and writes <code>PIPELINE_RUNS</code>.</figcaption>
 </figure>
 <p>Inside the app, calls go one way. Pages (<code>views/</code>) hold the Streamlit calls and ask the service for data and actions. The service (<code>services/run_service.py</code>) checks the business rules in <code>domain/rules.py</code> and then calls the repository. The <em>repository</em> is the only code that knows where runs are stored. <code>repositories/base.py</code> defines what it must offer (list runs, add a run, acknowledge a run), and the memory and Snowflake versions both provide exactly that, so the rest of the app cannot tell them apart.</p>
 
@@ -728,7 +729,7 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
 
 <h3 id="deploy">Deploying to the Snowflake sandbox</h3>
 <p>The same <code>app/</code> folder is deployed to the sandbox using the scripts in <code>deploy/sql/</code>, run in number order. Each script starts by switching to role <code>FR_POC_STREAMLIT_TESTS</code>, warehouse <code>POC_STREAMLIT_TESTS_WH</code> and database <code>POC_STREAMLIT_TESTS_DB</code>.</p>
-<div class="note"><p>None of these scripts has been run on the sandbox yet. Treat the first deploy as a trial and review the object names with the sandbox owner before running <code>01_setup.sql</code>.</p></div>
+<div class="note"><p><code>01_setup.sql</code> and <code>02_seed.sql</code> have already been run. The GitHub integration still needs an account administrator, and <code>03_deploy.sql</code> has not been run yet.</p></div>
 <div class="table-wrap">
 <table>
   <thead><tr><th>Script</th><th>What it does</th></tr></thead>
@@ -746,7 +747,7 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
 <!-- ============================================================ -->
 <h2 id="limits">5. Limitations and next steps</h2>
 <ul>
-  <li><strong>No CI yet.</strong> Tests only run when someone runs them. The next step is a pipeline that runs unit and AppTest tests on every pull request, with the browser tests after installing Chromium on the runner.</li>
+  <li><strong>CI does not test the Snowflake backend.</strong> GitHub Actions runs the app against the memory backend. <code>repositories/snowflake.py</code> and the deploy scripts are still checked by hand on the sandbox.</li>
   <li><strong>Browser tests run against the local app.</strong> Opening the app on Streamlit in Snowflake means signing in through Snowflake SSO, which needs its own handling (a stored sign-in or a dedicated test identity) before Playwright can run there.</li>
   <li><strong>The Snowflake backend is checked by hand.</strong> <code>repositories/snowflake.py</code> and the deploy scripts are exercised manually on the sandbox, and that first manual run has not happened yet. A later layer could run a few integration tests against a throwaway schema in the sandbox, skipped by default.</li>
   <li><strong>Transitive package versions can differ.</strong> The main packages are pinned to match Snowflake, but their dependencies are resolved separately locally and in Snowflake, which the sandbox check covers for now.</li>
