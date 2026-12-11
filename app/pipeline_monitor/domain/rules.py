@@ -1,5 +1,6 @@
 """Pure business rules: no Streamlit, no Snowflake, so they unit-test in milliseconds."""
 
+import os
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import date, datetime, timedelta
