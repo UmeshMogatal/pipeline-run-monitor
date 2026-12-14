@@ -82,6 +82,9 @@ docs/streamlit-testing-guide.html  testing guide
   page redraws with the new state.
 - Timestamps are naive UTC everywhere. On the Snowflake backend the clock is real UTC
   time; on the memory backend it is `config.SEED_NOW` unless `APP_NOW` is set.
+- Pages show times in IST (`config.DISPLAY_OFFSET`, a fixed UTC+5:30). They shift runs with
+  `rules.shift_times` before display, so day boundaries follow IST too. Actions still go to
+  the service by run id and are stamped in UTC.
 - Viewer identity goes through `ui.state.current_user()`: Snowflake `user_name`, then
   `APP_USER`, then email, then `local.developer`.
 
@@ -100,17 +103,21 @@ docs/streamlit-testing-guide.html  testing guide
   same change.
 - Tests never touch Snowflake, with one opt-in exception: `tests/integration/` is a smoke
   test of the sandbox objects, grants and repository round trip. It skips unless
-  `RUN_SNOWFLAKE_TESTS=1`, so `uv run pytest` and CI never run it, and it refuses to run
-  outside the sandbox. Ask before running it. The root `tests/conftest.py` forces `APP_BACKEND=memory`,
+  `RUN_SNOWFLAKE_TESTS=1`, so a plain `uv run pytest` never runs it, and it refuses to run
+  outside the sandbox. Ask before running it locally. CI runs it in its own job (below). The root `tests/conftest.py` forces `APP_BACKEND=memory`,
   pins `APP_NOW` and sets `APP_USER=test.user` for every test.
 - CI (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request:
-  lint, unit and AppTest, and Playwright, as three jobs. It uses no secrets, so keep
-  Snowflake out of the tests.
-- Expected numbers in tests come from the seed (136 runs, 12 failed, 5 open, 66 in the
-  last 7 days). If you change the seed generator, rerun it and update those numbers.
+  lint, unit and AppTest, and Playwright, as three jobs. Those use no secrets, so keep
+  Snowflake out of them. A fourth job, Snowflake smoke, runs `tests/integration` on pushes to
+  `main` and on manual runs only, using the repository secrets `SNOWFLAKE_ACCOUNT`,
+  `SNOWFLAKE_USER` and `SNOWFLAKE_TOKEN`. It skips the deployed-app check until the app is
+  deployed.
+- Expected numbers in tests come from the seed: 28 days, 276 runs, 28 failed, 5 open;
+  66 runs in the last 7 days and 136 in the last 14. If you change the seed generator, rerun it and update those numbers.
 - AppTest quirks: it fakes `st.user` with `test@example.com`; selectbox `set_value`
   takes the option value, not the label `format_func` shows; `segmented_control` is
-  `at.button_group` and `set_value` takes a list.
+  `at.button_group` and `set_value` takes a list. Clicking another widget on that page
+  then fails unless the control was set first (see `click()` in `test_overview_page.py`).
 - Playwright: `tests/e2e/conftest.py` starts one `streamlit run` per session on a free
   port. Text areas only send their value on Ctrl+Enter or blur, so `enter_note` presses
   Ctrl+Enter before the next click.

@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -134,15 +134,87 @@ class TestWindows:
         assert [r.run_id for r in result] == ["first", "last"]
 
 
-class TestFailuresByDay:
-    def test_includes_days_with_no_failures(self):
+class TestShiftTimes:
+    def test_moves_every_timestamp_and_keeps_missing_ones_missing(self):
+        offset = timedelta(hours=5, minutes=30)
+        done = make_run(acknowledged_by="a", acknowledged_at=datetime(2026, 1, 14, 20, 0))
+        running = make_run(status=RUNNING, finished_at=None)
+
+        moved_done, moved_running = rules.shift_times([done, running], offset)
+
+        assert moved_done.started_at == datetime(2026, 1, 14, 7, 30)
+        assert moved_done.finished_at == datetime(2026, 1, 14, 7, 40)
+        assert moved_done.acknowledged_at == datetime(2026, 1, 15, 1, 30)  # next day in IST
+        assert moved_running.finished_at is None
+        assert moved_done.run_id == done.run_id and moved_done.status == done.status
+
+
+class TestDailyTrend:
+    runs = [
+        make_run(started_at=datetime(2026, 1, 13, 2), finished_at=datetime(2026, 1, 13, 2, 10)),
+        make_run(
+            status=SUCCEEDED,
+            started_at=datetime(2026, 1, 13, 14),
+            finished_at=datetime(2026, 1, 13, 14, 20),
+        ),
+        make_run(status=RUNNING, started_at=datetime(2026, 1, 14, 2), finished_at=None),
+        make_run(started_at=datetime(2026, 1, 20, 2)),  # after the range
+    ]
+
+    def test_one_row_per_day_so_every_trend_covers_the_same_days(self):
+        result = rules.daily_trend(self.runs, date(2026, 1, 12), date(2026, 1, 14))
+        assert [row["day"] for row in result] == [
+            date(2026, 1, 12),
+            date(2026, 1, 13),
+            date(2026, 1, 14),
+        ]
+
+    def test_each_day_has_its_own_failures_rate_and_duration(self):
+        quiet, busy, running = rules.daily_trend(self.runs, date(2026, 1, 12), date(2026, 1, 14))
+        assert busy["failed"] == 1
+        assert busy["success_rate"] == 0.5
+        assert busy["avg_duration_min"] == 15.0  # 10 and 20 min
+
+        # Nothing finished: no rate and no duration, rather than a misleading zero.
+        for day in (quiet, running):
+            assert day["failed"] == 0
+            assert day["success_rate"] is None
+            assert day["avg_duration_min"] is None
+
+
+class TestDailyOutcomes:
+    def test_every_day_has_a_count_for_every_status(self):
         runs = [
             make_run(started_at=datetime(2026, 1, 13, 2)),
             make_run(started_at=datetime(2026, 1, 13, 14)),
             make_run(status=SUCCEEDED, started_at=datetime(2026, 1, 14, 2)),
         ]
-        result = rules.failures_by_day(runs, date(2026, 1, 12), date(2026, 1, 14))
-        assert result == [(date(2026, 1, 12), 0), (date(2026, 1, 13), 2), (date(2026, 1, 14), 0)]
+        result = rules.daily_outcomes(runs, date(2026, 1, 13), date(2026, 1, 14))
+        counts = {(day, status): n for day, status, n in result}
+
+        assert len(result) == 2 * 4
+        assert counts[(date(2026, 1, 13), FAILED)] == 2
+        assert counts[(date(2026, 1, 14), SUCCEEDED)] == 1
+        assert counts[(date(2026, 1, 14), FAILED)] == 0
+
+
+class TestDaysOpen:
+    @pytest.mark.parametrize(
+        "started, expected",
+        [
+            (datetime(2026, 1, 15, 0, 5), 0),  # earlier today
+            (datetime(2026, 1, 14, 23, 59), 1),  # yesterday, even if only minutes ago
+            (datetime(2026, 1, 5, 9, 0), 10),
+        ],
+    )
+    def test_counts_calendar_days(self, started, expected):
+        run = make_run(started_at=started)
+        assert rules.days_open(run, datetime(2026, 1, 15, 9, 0)) == expected
+
+
+def test_failed_count_ignores_other_statuses():
+    runs = [make_run(), make_run(status=SUCCEEDED), make_run(status=RUNNING, finished_at=None)]
+    assert rules.failed_count(runs) == 1
 
 
 class TestJobSummary:
@@ -158,3 +230,24 @@ class TestJobSummary:
         assert summary["ingest_orders"]["success_rate"] == 0.5
         assert summary["ingest_orders"]["last_status"] == SUCCEEDED
         assert summary["ingest_orders"]["open_failures"] == 1
+        assert summary["ingest_orders"]["failed"] == 1
+
+    def test_durations_are_oldest_first_and_skip_unfinished_runs(self):
+        runs = [
+            make_run(
+                "late",
+                SUCCEEDED,
+                started_at=datetime(2026, 1, 14, 2),
+                finished_at=datetime(2026, 1, 14, 2, 30),
+            ),
+            make_run(
+                "early",
+                SUCCEEDED,
+                started_at=datetime(2026, 1, 13, 2),
+                finished_at=datetime(2026, 1, 13, 2, 10),
+            ),
+            make_run("now", RUNNING, started_at=datetime(2026, 1, 15, 2), finished_at=None),
+        ]
+        (row,) = rules.job_summary(runs)
+        assert row["durations"] == [10.0, 30.0]
+        assert row["last_status"] == RUNNING

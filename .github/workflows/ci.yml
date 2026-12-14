@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,8 +14,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The tests use the in-memory backend and never connect to Snowflake,
-# so this workflow needs no secrets.
+# The lint, unit, AppTest and Playwright jobs use the in-memory backend and need no secrets.
+# Only the Snowflake smoke job below connects to the sandbox, and it runs on main only.
 jobs:
   lint:
     name: Lint
@@ -61,3 +62,40 @@ jobs:
           name: playwright-traces
           path: test-results/
           if-no-files-found: ignore
+
+  snowflake:
+    name: Snowflake smoke
+    # Needs repository secrets, which pull requests from forks cannot read, so it runs only
+    # after a merge to main or when started by hand from the Actions tab.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra snowflake
+      # Build the same secrets.toml the app uses locally. Secrets are masked in the logs.
+      - name: Write Snowflake credentials
+        env:
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+          SNOWFLAKE_TOKEN: ${{ secrets.SNOWFLAKE_TOKEN }}
+        run: |
+          cat > app/.streamlit/secrets.toml <<TOML
+          [connections.snowflake]
+          account = "${SNOWFLAKE_ACCOUNT}"
+          user = "${SNOWFLAKE_USER}"
+          token = "${SNOWFLAKE_TOKEN}"
+          authenticator = "PROGRAMMATIC_ACCESS_TOKEN"
+          role = "FR_POC_STREAMLIT_TESTS"
+          warehouse = "POC_STREAMLIT_TESTS_WH"
+          database = "POC_STREAMLIT_TESTS_DB"
+          schema = "PIPELINE_MONITOR"
+          TOML
+      # The app is not deployed to Snowflake yet, so skip that one check until it is.
+      - run: >
+          uv run --locked --extra snowflake pytest tests/integration -q
+          --deselect tests/integration/test_snowflake_smoke.py::test_streamlit_app_is_deployed
+        env:
+          RUN_SNOWFLAKE_TESTS: "1"

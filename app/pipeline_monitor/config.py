@@ -7,7 +7,7 @@ APP_USER     User name to record locally, where there is no Snowflake sign-in.
 """
 
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 MEMORY = "memory"
@@ -18,6 +18,12 @@ SEED_FILE = Path(__file__).resolve().parent.parent / "data" / "runs.csv"
 # "now". The numbers on screen are then the same on every machine and in every test run.
 SEED_NOW = datetime(2026, 1, 15, 9, 0)
 LOCAL_USER = "local.developer"
+
+# Times are stored in UTC and shown in India Standard Time, which also decides where a day
+# starts on the charts. IST has no daylight saving, so a fixed offset is enough and needs no
+# timezone database (the warehouse runtime may not have one).
+DISPLAY_TZ = "IST"
+DISPLAY_OFFSET = timedelta(hours=5, minutes=30)
 
 
 def active_session():

@@ -2,14 +2,18 @@
 
 import pandas as pd
 
+from pipeline_monitor import config
 from pipeline_monitor.domain import rules
 from pipeline_monitor.domain.models import Run
+
+# Named for the timezone, so a downloaded CSV says what its times are.
+STARTED = f"started_at_{config.DISPLAY_TZ.lower()}"
 
 RUN_COLUMNS = [
     "run_id",
     "job_name",
     "status",
-    "started_at",
+    STARTED,
     "duration_min",
     "rows_loaded",
     "triggered_by",
@@ -21,13 +25,14 @@ RUN_COLUMNS = [
 
 
 def runs_frame(runs: list[Run]) -> pd.DataFrame:
+    """Runs as shown and downloaded. Pass runs already in local time (rules.shift_times)."""
     return pd.DataFrame(
         [
             {
                 "run_id": r.run_id,
                 "job_name": r.job_name,
                 "status": r.status,
-                "started_at": r.started_at,
+                STARTED: r.started_at,
                 "duration_min": rules.duration_minutes(r),
                 "rows_loaded": r.rows_loaded,
                 "triggered_by": r.triggered_by,

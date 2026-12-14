@@ -9,7 +9,7 @@ from pipeline_monitor.repositories.memory import load_seed
 def test_seed_loads_with_unique_ids_and_known_statuses():
     runs = load_seed(config.SEED_FILE)
 
-    assert len(runs) == 136
+    assert len(runs) == 276
     assert len({r.run_id for r in runs}) == len(runs)
     assert {r.status for r in runs} <= set(STATUSES)
 

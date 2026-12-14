@@ -19,14 +19,21 @@ def choose_first_failure(at) -> str:
 
 def test_runs_page_loads_with_all_runs(runs_page):
     assert not runs_page.exception
-    assert len(table(runs_page)) == 136
+    assert len(table(runs_page)) == 276
+
+
+def test_times_are_shown_in_ist(runs_page):
+    # The running job started at 08:48 UTC, which is 14:18 in India (UTC+5:30).
+    running = table(runs_page).query("status == 'running'")
+
+    assert str(running["started_at_ist"].iloc[0]) == "2026-01-15 14:18:00"
 
 
 def test_status_filter_narrows_the_table(runs_page):
     runs_page.multiselect(key="filter_statuses").set_value([FAILED]).run()
 
     assert set(table(runs_page)["status"]) == {FAILED}
-    assert len(table(runs_page)) == 12
+    assert len(table(runs_page)) == 28
 
 
 def test_job_and_status_filters_combine(runs_page):
@@ -36,6 +43,17 @@ def test_job_and_status_filters_combine(runs_page):
     shown = table(runs_page)
     assert set(shown["job_name"]) == {"export_inventory"}
     assert set(shown["status"]) == {FAILED}
+
+
+def test_clear_filters_shows_every_run_again(runs_page):
+    assert runs_page.button(key="clear_filters").disabled
+    runs_page.multiselect(key="filter_statuses").set_value([FAILED]).run()
+
+    runs_page.button(key="clear_filters").click().run()
+
+    assert runs_page.multiselect(key="filter_statuses").value == []
+    assert len(table(runs_page)) == 276
+    assert runs_page.button(key="clear_filters").disabled
 
 
 def test_acknowledge_needs_a_note(runs_page):

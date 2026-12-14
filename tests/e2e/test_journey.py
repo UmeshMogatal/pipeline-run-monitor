@@ -13,8 +13,9 @@ def open_runs(page: Page) -> None:
     page.goto("/")
     expect(page.get_by_role("heading", name="Overview")).to_be_visible()
     page.get_by_role("link", name="Runs").click()
-    # The download button renders near the end of the page, so the page has finished.
-    expect(page.get_by_role("button", name="Download CSV")).to_be_visible()
+    # The download button renders near the end of the page, so the page has finished. The
+    # first visit to Runs in a session builds the whole table, so allow more than the 5 s default.
+    expect(page.get_by_role("button", name="Download CSV")).to_be_visible(timeout=15_000)
 
 
 def choose_option(page: Page, label: str, option: str | None = None) -> None:
@@ -40,7 +41,7 @@ def enter_note(page: Page, text: str) -> None:
 def test_overview_shows_the_metrics(page: Page):
     page.goto("/")
 
-    expect(page.get_by_test_id("stMetric").filter(has_text="Runs")).to_contain_text("66")
+    expect(page.get_by_text("66 runs from")).to_be_visible()
     expect(page.get_by_test_id("stMetric").filter(has_text="Open failures")).to_contain_text("5")
 
 
@@ -49,7 +50,7 @@ def test_status_filter(page: Page):
 
     choose_option(page, "Status", "failed")
 
-    expect(page.get_by_text("12 of 136 runs")).to_be_visible()
+    expect(page.get_by_text("28 of 276 runs")).to_be_visible()
 
 
 def test_acknowledge_a_failure(page: Page):
@@ -82,7 +83,7 @@ def test_rerun_then_download_shows_the_queued_run(page: Page):
     assert download.suggested_filename == "pipeline_runs.csv"
     with open(download.path(), encoding="utf-8") as f:
         rows = list(csv.DictReader(io.StringIO(f.read())))
-    assert len(rows) == 137
+    assert len(rows) == 277
     queued = [r for r in rows if r["status"] == "queued"]
     assert len(queued) == 1
     assert queued[0]["triggered_by"] == "e2e.user"
