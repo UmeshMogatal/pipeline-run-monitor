@@ -352,6 +352,19 @@ def base_url(app_url):
   </tbody>
 </table>
 </div>
+<p><code>tests/e2e/test_overview.py</code> adds four tests for the Overview page, aimed at what AppTest cannot see: whether things were actually drawn.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Test</th><th>What it checks</th></tr></thead>
+  <tbody>
+    <tr><td><code>test_switching_to_14_days_updates_the_metrics</code></td><td>Clicking <em>14 days</em> changes Runs from 66 to 136, while Open failures stays at 5.</td></tr>
+    <tr><td><code>test_failures_chart_is_drawn</code></td><td>The chart has a real size, its axis labels run from Fri 09 to Thu 15, and the page shows no exception.</td></tr>
+    <tr><td><code>test_needs_attention_links_to_the_runs_page</code></td><td>The <em>Handle failures</em> link opens the Runs page, with the <code>/runs</code> address and the Download CSV button.</td></tr>
+    <tr><td><code>test_jobs_table_is_drawn</code></td><td>The jobs table is on screen at a real size.</td></tr>
+  </tbody>
+</table>
+</div>
+<div class="note"><p>Tables and charts are drawn on a canvas, so the browser cannot read the numbers or job names in them. A chart does expose its axis labels as text, which is why the chart test can check the days. Table cells are not exposed at all, so the jobs table test only confirms it was drawn. The rows themselves are checked in AppTest (<code>overview.dataframe[0].value</code>), which reads the data before it is drawn. This is a good example of splitting work between the layers: AppTest checks the values, Playwright checks that a user can see something.</p></div>
 <p>Two helpers deal with how Streamlit widgets behave in a browser. Dropdowns are found by their label as a <em>combobox</em> (the accessibility role for a dropdown), and a text area only sends its value to the server on Ctrl+Enter or when it loses focus:</p>
 <span class="file">tests/e2e/test_journey.py</span>
 <pre><code>def choose_option(page: Page, label: str, option: str | None = None) -&gt; None:
