@@ -30,6 +30,15 @@ EXPECTED_TYPES = {
 }
 
 
+def test_schema_exists_in_the_sandbox_database(session):
+    found = session.sql(
+        "select count(*) as n from information_schema.schemata where schema_name = ?",
+        params=[SANDBOX["schema"]],
+    ).collect()[0]["N"]
+
+    assert found == 1, f"Schema {SANDBOX['schema']} is missing: run deploy/sql/01_setup.sql"
+
+
 def test_table_columns_match_the_run_model_and_expected_types(session):
     rows = session.sql(
         "select column_name, data_type from information_schema.columns "

@@ -100,12 +100,15 @@ docs/streamlit-testing-guide.html  testing guide
   same change.
 - Tests never touch Snowflake, with one opt-in exception: `tests/integration/` is a smoke
   test of the sandbox objects, grants and repository round trip. It skips unless
-  `RUN_SNOWFLAKE_TESTS=1`, so `uv run pytest` and CI never run it, and it refuses to run
-  outside the sandbox. Ask before running it. The root `tests/conftest.py` forces `APP_BACKEND=memory`,
+  `RUN_SNOWFLAKE_TESTS=1`, so a plain `uv run pytest` never runs it, and it refuses to run
+  outside the sandbox. Ask before running it locally. CI runs it in its own job (below). The root `tests/conftest.py` forces `APP_BACKEND=memory`,
   pins `APP_NOW` and sets `APP_USER=test.user` for every test.
 - CI (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request:
-  lint, unit and AppTest, and Playwright, as three jobs. It uses no secrets, so keep
-  Snowflake out of the tests.
+  lint, unit and AppTest, and Playwright, as three jobs. Those use no secrets, so keep
+  Snowflake out of them. A fourth job, Snowflake smoke, runs `tests/integration` on pushes to
+  `main` and on manual runs only, using the repository secrets `SNOWFLAKE_ACCOUNT`,
+  `SNOWFLAKE_USER` and `SNOWFLAKE_TOKEN`. It skips the deployed-app check until the app is
+  deployed.
 - Expected numbers in tests come from the seed (136 runs, 12 failed, 5 open, 66 in the
   last 7 days). If you change the seed generator, rerun it and update those numbers.
 - AppTest quirks: it fakes `st.user` with `test@example.com`; selectbox `set_value`
