@@ -53,10 +53,11 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: uv run playwright install --with-deps chromium
-      - run: uv run pytest tests/e2e -q
+      # Record a trace of every browser test and keep it only for the ones that fail.
+      - run: uv run pytest tests/e2e -q --tracing retain-on-failure
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-test-results
+          name: playwright-traces
           path: test-results/
           if-no-files-found: ignore
