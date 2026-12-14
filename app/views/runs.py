@@ -93,7 +93,7 @@ with table_col.container(border=True):
             disabled=not (jobs or statuses),
         )
     # The same frame feeds the table and the CSV download, so the download matches the screen.
-    shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses))
+    shown = runs_frame(rules.filter_runs(all_runs, [], statuses))
     st.dataframe(
         style_status(shown),
         hide_index=True,
