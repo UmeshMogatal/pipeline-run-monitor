@@ -38,6 +38,7 @@ Run from the repo root unless noted.
 uv sync                              # create .venv from uv.lock
 cd app && uv run streamlit run streamlit_app.py   # run locally (from app/ for the theme)
 uv run pytest                        # all tests, about 20 s
+uv run pytest tests/unit tests/apptest --cov   # coverage of app/ (e2e is not measured)
 uv run pytest tests/unit             # rules and services, under a second
 uv run pytest tests/apptest          # AppTest, a few seconds
 uv run playwright install chromium   # once per machine
@@ -91,6 +92,12 @@ docs/streamlit-testing-guide.html  testing guide
   a real browser (download, navigation, rendering).
 - Every widget gets a `key=`. AppTest finds widgets by key; Playwright finds them by role
   and label, falling back to the `.st-key-<key>` class.
+- Before finishing a feature, run `uv run pytest tests/unit tests/apptest --cov` and check
+  that the new code has no unexplained gaps in the Missing column. Don't chase a percentage
+  or add `# pragma: no cover` to raise it. Gaps that need Snowflake are expected.
+- When a change adds or alters a command, convention or test layer, update
+  `docs/streamlit-testing-guide.html` (and `README.md` if it lists the same thing) in the
+  same change.
 - Tests never touch Snowflake. The root `tests/conftest.py` forces `APP_BACKEND=memory`,
   pins `APP_NOW` and sets `APP_USER=test.user` for every test.
 - CI (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request:

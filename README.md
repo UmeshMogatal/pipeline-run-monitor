@@ -27,7 +27,12 @@ uv run pytest tests/apptest        # Streamlit AppTest, no browser
 uv run playwright install chromium # once per machine
 uv run pytest tests/e2e            # Playwright, real browser; add --headed to watch
 uv run pytest                      # everything
+uv run pytest tests/unit tests/apptest --cov   # coverage report with missing lines
 ```
+
+Coverage measures `app/` for the unit and AppTest layers. Playwright starts Streamlit in a
+separate process, so it is not counted. Use the report to find untested code, not as a score.
+Add `--cov-report=html` for a browsable report in `htmlcov/`.
 
 ## Layout
 
