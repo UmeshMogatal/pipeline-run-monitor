@@ -26,8 +26,16 @@ uv run pytest tests/unit           # pure Python rules and services
 uv run pytest tests/apptest        # Streamlit AppTest, no browser
 uv run playwright install chromium # once per machine
 uv run pytest tests/e2e            # Playwright, real browser; add --headed to watch
-uv run pytest                      # everything
+uv run pytest                      # everything (the Snowflake smoke tests skip)
 uv run pytest tests/unit tests/apptest --cov   # coverage report with missing lines
+```
+
+An opt-in smoke test checks the sandbox's tables, grants and repository round trip. It needs
+credentials in `app/.streamlit/secrets.toml` (the guide's "Snowflake smoke test" section
+explains how to get them) and never runs in CI:
+
+```sh
+RUN_SNOWFLAKE_TESTS=1 uv run --extra snowflake pytest tests/integration   # PowerShell: $env:RUN_SNOWFLAKE_TESTS=1
 ```
 
 Coverage measures `app/` for the unit and AppTest layers. Playwright starts Streamlit in a

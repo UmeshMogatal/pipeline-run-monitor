@@ -32,7 +32,10 @@ testpaths = ["tests"]
 pythonpath = ["app"]
 # These only take effect when --cov is given: a terminal report plus an HTML report in htmlcov/.
 addopts = ["--cov-report=term-missing", "--cov-report=html"]
-markers =["e2e: browser tests that start a local Streamlit server (Playwright)"]
+markers = [
+    "e2e: browser tests that start a local Streamlit server (Playwright)",
+    "snowflake: opt-in smoke tests that connect to the sandbox (RUN_SNOWFLAKE_TESTS=1)",
+]
 
 # Run with: uv run pytest tests/unit tests/apptest --cov
 # The Playwright tests start Streamlit in a separate process, so they are not measured.

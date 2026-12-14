@@ -66,7 +66,7 @@ app/                        everything uploaded to Snowflake
   data/runs.csv             seed for the memory backend (generated)
 scripts/generate_seed.py
 deploy/sql/                 01_setup.sql, 02_seed.sql (generated), 03a_git_integration.sql, 03_deploy.sql
-tests/                      unit/, apptest/, e2e/, conftest.py
+tests/                      unit/, apptest/, e2e/, integration/ (opt-in), conftest.py
 docs/streamlit-testing-guide.html  testing guide
 ```
 
@@ -98,7 +98,10 @@ docs/streamlit-testing-guide.html  testing guide
 - When a change adds or alters a command, convention or test layer, update
   `docs/streamlit-testing-guide.html` (and `README.md` if it lists the same thing) in the
   same change.
-- Tests never touch Snowflake. The root `tests/conftest.py` forces `APP_BACKEND=memory`,
+- Tests never touch Snowflake, with one opt-in exception: `tests/integration/` is a smoke
+  test of the sandbox objects, grants and repository round trip. It skips unless
+  `RUN_SNOWFLAKE_TESTS=1`, so `uv run pytest` and CI never run it, and it refuses to run
+  outside the sandbox. Ask before running it. The root `tests/conftest.py` forces `APP_BACKEND=memory`,
   pins `APP_NOW` and sets `APP_USER=test.user` for every test.
 - CI (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request:
   lint, unit and AppTest, and Playwright, as three jobs. It uses no secrets, so keep

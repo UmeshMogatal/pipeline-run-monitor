@@ -211,6 +211,7 @@
         <li><a href="#conventions">Conventions for testable apps</a></li>
         <li><a href="#commands">Commands</a></li>
         <li><a href="#coverage">Measuring coverage</a></li>
+        <li><a href="#smoke">Snowflake smoke test</a></li>
         <li><a href="#codegen">Recording a browser test</a></li>
         <li><a href="#deploy">Deploying to the sandbox</a></li>
       </ol>
@@ -573,7 +574,8 @@ uv --version</code></pre>
 │   ├── conftest.py          <span class="c">memory backend, fixed clock and user for every test</span>
 │   ├── unit/                <span class="c">rules, service, seed file checks</span>
 │   ├── apptest/             <span class="c">page tests with streamlit.testing.v1</span>
-│   └── e2e/                 <span class="c">Playwright tests and the local server fixture</span>
+│   ├── e2e/                 <span class="c">Playwright tests and the local server fixture</span>
+│   └── integration/         <span class="c">opt-in Snowflake smoke test, skipped unless asked for</span>
 ├── scripts/generate_seed.py <span class="c">writes runs.csv and the seed SQL from one source</span>
 ├── deploy/sql/              <span class="c">01_setup, 02_seed, 03a_git_integration, 03_deploy for the sandbox</span>
 └── docs/streamlit-testing-guide.html  <span class="c">this guide</span></code></pre>
@@ -712,6 +714,7 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
     <tr><td><code>uv run pytest -m "not e2e"</code></td><td>Everything except the browser tests (they carry the <code>e2e</code> marker).</td></tr>
     <tr><td><code>uv run pytest -k acknowledge</code></td><td>Only tests whose name contains "acknowledge".</td></tr>
     <tr><td><code>uv run pytest tests/unit tests/apptest --cov</code></td><td>Unit and AppTest with a coverage report that lists the lines no test reached. See <a href="#coverage">Measuring coverage</a>.</td></tr>
+    <tr><td><code>RUN_SNOWFLAKE_TESTS=1 uv run --extra snowflake pytest tests/integration</code></td><td>Opt-in smoke test against the sandbox. Needs credentials. See <a href="#smoke">Snowflake smoke test</a>.</td></tr>
     <tr><td><code>uv run ruff check .</code></td><td>Lint (style and common mistakes).</td></tr>
   </tbody>
 </table>
@@ -733,6 +736,17 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
 </ul>
 <div class="note"><p>A line that ran is not a line that was checked. A test that calls a function and asserts nothing still counts as coverage. Use the report to decide where to write the next test, and judge the quality of the existing ones by their assertions.</p></div>
 <p>CI prints the same table on every run of the unit and AppTest job and attaches the HTML report as a <code>coverage-report</code> artifact. Download the zip from the run page, unpack it and open <code>index.html</code>. There is no minimum yet, so a drop in coverage does not fail the build. If you add one, set it with <code>--cov-fail-under=&lt;percent&gt;</code> once the current figure is steady.</p>
+
+<h3 id="smoke">Snowflake smoke test</h3>
+<p>Everything else in this guide runs without Snowflake. <code>tests/integration/</code> is the one exception: it checks that the deployed sandbox matches what the code expects. It looks at the table's columns and types, the stage, the deployed app and the role's privileges, then writes and reads runs through <code>SnowflakeRunRepository</code> on a throwaway schema that it drops afterwards. It refuses to run if the session is not the sandbox role, database, schema and warehouse.</p>
+<p>It is opt-in, so <code>uv run pytest</code> and CI show it as skipped. To run it you need a sign-in for the sandbox:</p>
+<ol class="steps">
+  <li><strong>Find your account identifier and login name.</strong> In Snowsight, open the account menu and choose <em>Account details</em>. The identifier looks like <code>myorg-myaccount</code>, not a full URL. The login name is often your email address and is not the same as your display name.</li>
+  <li><strong>Create a programmatic access token.</strong> In Snowsight, open your user settings and add a programmatic access token. Your account's policies may restrict this. If the option is missing, ask the sandbox owner.</li>
+  <li><strong>Create the secrets file.</strong> Copy <code>app/.streamlit/secrets.toml.example</code> to <code>app/.streamlit/secrets.toml</code> and fill in <code>account</code>, <code>user</code> and <code>token</code>. The role, warehouse, database and schema lines are already set to the sandbox. The file is git-ignored, so the token never reaches the repo. Never paste a real token into the template.</li>
+  <li><strong>Run it.</strong> In PowerShell: <code>$env:RUN_SNOWFLAKE_TESTS=1; uv run --extra snowflake pytest tests/integration</code>. In a POSIX shell: <code>RUN_SNOWFLAKE_TESTS=1 uv run --extra snowflake pytest tests/integration</code>.</li>
+</ol>
+<p>The same secrets file is used to run the app locally against Snowflake (<code>APP_BACKEND=snowflake</code>). The deployed-app check fails until <code>03_deploy.sql</code> has been run. That is the expected result, not a bug. CI never runs this test, so it checks a deployment when you ask, not every commit.</p>
 
 <h3 id="codegen">Recording a first browser test</h3>
 <p>Playwright can write a first draft of a test while you click. Start the app in one terminal (see <a href="#run-app">Running the app locally</a>), then in a second terminal:</p>
@@ -767,7 +781,7 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
 <ul>
   <li><strong>CI has no gates beyond passing tests.</strong> <code>.github/workflows/ci.yml</code> runs lint, unit and AppTest tests, and the Playwright tests on every push to <code>main</code> and every pull request. It does not yet enforce a minimum coverage, and it does not block merging, which needs a branch protection rule on GitHub.</li>
   <li><strong>Browser tests run against the local app.</strong> Opening the app on Streamlit in Snowflake means signing in through Snowflake SSO, which needs its own handling (a stored sign-in or a dedicated test identity) before Playwright can run there.</li>
-  <li><strong>The Snowflake backend is checked by hand.</strong> <code>repositories/snowflake.py</code> and the deploy scripts are exercised manually on the sandbox, and that first manual run has not happened yet. A later layer could run a few integration tests against a throwaway schema in the sandbox, skipped by default.</li>
+  <li><strong>The Snowflake backend has an opt-in smoke test.</strong> <code>tests/integration/</code> checks that the table has the columns the <code>Run</code> model expects, that the stage and deployed app exist, that the role has the privileges it needs, and that a run survives a round trip through <code>SnowflakeRunRepository</code> (including that a second acknowledgement cannot overwrite the first). The round trip runs on a throwaway schema that is dropped afterwards. CI never runs it, so it checks a deployment when you ask, not every commit. See <a href="#smoke">Snowflake smoke test</a> for the setup, including how to get credentials.</li>
   <li><strong>Transitive package versions can differ.</strong> The main packages are pinned to match Snowflake, but their dependencies are resolved separately locally and in Snowflake, which the sandbox check covers for now.</li>
 </ul>
 <p class="footer">Pipeline Run Monitor sample app. All data in it is fictional.</p>
