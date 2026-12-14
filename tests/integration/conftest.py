@@ -5,6 +5,10 @@ These tests connect to the sandbox, so they are skipped unless you ask for them:
     RUN_SNOWFLAKE_TESTS=1 uv run --extra snowflake pytest tests/integration
 
 Credentials come from app/.streamlit/secrets.toml, the same file the app uses locally.
+
+These are the only tests that bypass the memory backend set by tests/conftest.py: they
+build a SnowflakeRunRepository directly on a real session. CI runs them in their own job,
+on pushes to main and manual runs only.
 """
 
 import os
@@ -29,6 +33,12 @@ SANDBOX = {
 
 @pytest.fixture(scope="session")
 def session():
+    """A Snowpark session on the sandbox, shared by every smoke test, or a skip.
+
+    Without the opt-in, the Snowpark package or a secrets file, it skips with a reason, so a
+    plain `uv run pytest` passes on a machine with no Snowflake access. Connecting outside
+    the sandbox is a failure, not a skip.
+    """
     if os.environ.get("RUN_SNOWFLAKE_TESTS") != "1":
         pytest.skip("Snowflake smoke tests are opt-in: set RUN_SNOWFLAKE_TESTS=1")
     pytest.importorskip("snowflake.snowpark", reason="run with: uv run --extra snowflake pytest")
@@ -39,6 +49,7 @@ def session():
 
     params = tomllib.loads(SECRETS_FILE.read_text(encoding="utf-8"))["connections"]["snowflake"]
     session = Session.builder.configs(params).create()
+    # Safety check before any query: stop if the credentials point anywhere but the sandbox.
     try:
         row = session.sql(
             "select current_role(), current_database(), current_schema(), current_warehouse()"

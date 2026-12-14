@@ -4,6 +4,10 @@ APP_BACKEND  'memory' or 'snowflake'. Defaults to 'snowflake' inside Streamlit i
              Snowflake and to 'memory' everywhere else.
 APP_NOW      ISO timestamp to pin the app clock, e.g. '2026-01-15T09:00:00'.
 APP_USER     User name to record locally, where there is no Snowflake sign-in.
+
+The tests set all three (see tests/conftest.py), so every test sees the same data, the same
+"now" and the same user, and none of them can reach Snowflake by accident. Reading them on
+each call, rather than once at import, is what lets a test change one with monkeypatch.
 """
 
 import os
@@ -58,6 +62,7 @@ def local_connection_params() -> dict:
 
 
 def backend() -> str:
+    """'memory' or 'snowflake': APP_BACKEND if set, otherwise whichever fits where we run."""
     chosen = os.environ.get("APP_BACKEND", "").strip().lower()
     if chosen in (MEMORY, SNOWFLAKE):
         return chosen
@@ -67,6 +72,7 @@ def backend() -> str:
 
 
 def now() -> datetime:
+    """The app's clock, as naive UTC. Pinned by APP_NOW in tests, so dates never drift."""
     pinned = os.environ.get("APP_NOW", "").strip()
     if pinned:
         return datetime.fromisoformat(pinned)
@@ -76,4 +82,5 @@ def now() -> datetime:
 
 
 def local_user_override() -> str | None:
+    """APP_USER, or None when it is unset or blank."""
     return os.environ.get("APP_USER", "").strip() or None

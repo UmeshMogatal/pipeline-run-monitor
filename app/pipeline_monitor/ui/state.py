@@ -1,4 +1,9 @@
-"""Per-viewer state shared by the pages."""
+"""Per-viewer state shared by the pages.
+
+st.session_state is a dictionary that belongs to one browser session and survives the
+reruns of the page script. Anything that must outlive a single run (the service, a message
+to show after an action, a drill-down request) is kept here under a private key.
+"""
 
 import streamlit as st
 
@@ -6,6 +11,7 @@ from pipeline_monitor import config
 from pipeline_monitor.bootstrap import build_service
 from pipeline_monitor.services.run_service import RunService
 
+# Leading underscore: internal keys, so they never clash with a widget key.
 _SERVICE_KEY = "_run_service"
 _FLASH_KEY = "_flash"
 
@@ -19,6 +25,7 @@ def get_service() -> RunService:
 
 
 def _user_attr(name: str) -> str | None:
+    # st.user can raise or lack the attribute outside Snowflake, so treat any failure as None.
     try:
         return getattr(st.user, name, None)
     except Exception:
@@ -36,6 +43,7 @@ def current_user() -> str:
     )
 
 
+# Drill-down from the Overview to the Runs page.
 _RUNS_PRESET_KEY = "_runs_preset"
 RUNS_PAGE = "views/runs.py"
 
@@ -62,11 +70,17 @@ def take_runs_preset() -> dict | None:
 
 
 def flash(kind: str, message: str) -> None:
-    """Queue a message for the next run. Callbacks run before the page redraws."""
+    """Queue a message for the page to show when it redraws.
+
+    Actions run in on_click callbacks, which Streamlit calls before it reruns the page
+    script. The callback stores its result here, and show_flash() draws it during the rerun,
+    so the message appears together with the updated data.
+    """
     st.session_state[_FLASH_KEY] = (kind, message)
 
 
 def show_flash() -> None:
+    """Show the queued message, if any, once. pop() removes it so it does not reappear."""
     item = st.session_state.pop(_FLASH_KEY, None)
     if item is None:
         return

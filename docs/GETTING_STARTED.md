@@ -18,7 +18,7 @@ a user acknowledge failures, queue reruns and download runs as CSV. All data is 
 
 Done:
 
-- App, tests (68 unit, 19 AppTest and 9 Playwright tests pass) and testing guide.
+- App, tests (68 unit, 19 AppTest and 10 Playwright tests pass) and testing guide.
 - Code is on GitHub.
 - Snowflake sandbox set up and seeded: schema `PIPELINE_MONITOR`, table `PIPELINE_RUNS`
   (276 rows over 28 days), stage `APP_STAGE`. Verified a local connection with a token works.

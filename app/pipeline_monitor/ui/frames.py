@@ -1,4 +1,8 @@
-"""Turn domain objects into DataFrames for display and download."""
+"""Turn domain objects into DataFrames for display and download.
+
+The table on screen and the CSV download are built from the same frame, so what the user
+downloads always matches what they see.
+"""
 
 import pandas as pd
 
@@ -9,6 +13,7 @@ from pipeline_monitor.domain.models import Run
 # Named for the timezone, so a downloaded CSV says what its times are.
 STARTED = f"started_at_{config.DISPLAY_TZ.lower()}"
 
+# Column order for the table and the CSV.
 RUN_COLUMNS = [
     "run_id",
     "job_name",
@@ -43,5 +48,6 @@ def runs_frame(runs: list[Run]) -> pd.DataFrame:
             }
             for r in runs
         ],
+        # Fixes the column order, and keeps the columns even when there are no runs.
         columns=RUN_COLUMNS,
     )

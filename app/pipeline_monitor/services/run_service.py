@@ -1,3 +1,11 @@
+"""The actions a user can take: acknowledge a failure and queue a rerun.
+
+Pages call this service instead of the repository. It asks domain.rules whether the
+action is allowed, raises ActionError with a readable reason if not, and only then writes
+through the repository. Tests can build it with a memory repository, a fixed clock and
+predictable run ids (see the service fixture in tests/conftest.py).
+"""
+
 import uuid
 from collections.abc import Callable
 from datetime import datetime
@@ -29,18 +37,22 @@ class RunService:
         self._new_run_id = new_run_id
 
     def now(self) -> datetime:
+        """The current time in naive UTC, from the injected clock."""
         return self._clock()
 
     def runs(self) -> list[Run]:
+        """Every run, newest first."""
         return self._repo.list_runs()
 
     def get(self, run_id: str) -> Run:
+        """The run with this id. Raises ActionError if there is none."""
         for run in self._repo.list_runs():
             if run.run_id == run_id:
                 return run
         raise ActionError(f"Run {run_id} was not found.")
 
     def acknowledge(self, run_id: str, user: str, note: str) -> None:
+        """Mark a failed run as seen, with who did it, when and why."""
         run = self.get(run_id)
         blocker = rules.acknowledge_blocker(run, note)
         if blocker:
@@ -48,6 +60,7 @@ class RunService:
         self._repo.acknowledge(run_id, user, note.strip(), self._clock())
 
     def rerun(self, run_id: str, user: str) -> Run:
+        """Queue a new run of the same job, linked to the failed one by rerun_of."""
         run = self.get(run_id)
         blocker = rules.rerun_blocker(run, self._repo.list_runs())
         if blocker:

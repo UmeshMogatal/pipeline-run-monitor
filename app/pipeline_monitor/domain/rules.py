@@ -1,4 +1,9 @@
-"""Pure business rules: no Streamlit, no Snowflake, so they unit-test in milliseconds."""
+"""Pure business rules: no Streamlit, no Snowflake, so they unit-test in milliseconds.
+
+The pages only draw what these functions return. Keeping the logic here, rather than in
+views/, means each rule can be tested with a few hand-made runs (tests/unit/test_rules.py)
+instead of starting the app, and the same rule serves every page that needs it.
+"""
 
 from collections import Counter
 from collections.abc import Iterable, Sequence
@@ -14,6 +19,7 @@ from pipeline_monitor.domain.models import (
     Run,
 )
 
+# Shared by the rule below and the text area's max_chars on the Runs page.
 MAX_NOTE_LENGTH = 500
 
 
@@ -33,6 +39,7 @@ def success_rate(runs: Iterable[Run]) -> float | None:
 
 
 def average_duration(runs: Iterable[Run]) -> float | None:
+    """Mean duration in minutes of the finished runs, or None if none have finished."""
     durations = [d for d in (duration_minutes(r) for r in runs) if d is not None]
     if not durations:
         return None
@@ -40,6 +47,7 @@ def average_duration(runs: Iterable[Run]) -> float | None:
 
 
 def runs_since(runs: Iterable[Run], since: datetime) -> list[Run]:
+    """Runs that started at or after since."""
     return [r for r in runs if r.started_at >= since]
 
 
@@ -75,11 +83,16 @@ def open_failures(runs: Iterable[Run]) -> list[Run]:
 
 
 def has_active_rerun(run: Run, runs: Iterable[Run]) -> bool:
+    """True if a rerun of this run is still queued or running."""
     return any(r.rerun_of == run.run_id and r.status in ACTIVE_STATUSES for r in runs)
 
 
 def rerun_blocker(run: Run, runs: Iterable[Run]) -> str | None:
-    """Why this run cannot be rerun, or None if it can."""
+    """Why this run cannot be rerun, or None if it can.
+
+    Returning the reason, not just True or False, lets the page show it as help text on a
+    disabled button and lets the service raise it as the error message.
+    """
     if run.status != FAILED:
         return "Only failed runs can be rerun."
     if has_active_rerun(run, runs):
@@ -123,6 +136,7 @@ def shift_times(runs: Iterable[Run], offset: timedelta) -> list[Run]:
 
 
 def failed_count(runs: Iterable[Run]) -> int:
+    """How many of the runs failed, acknowledged or not."""
     return sum(r.status == FAILED for r in runs)
 
 
@@ -132,6 +146,7 @@ def days_open(run: Run, now: datetime) -> int:
 
 
 def _days(start: date, end: date) -> list[date]:
+    """Every date from start to end inclusive."""
     return [start + timedelta(days=i) for i in range((end - start).days + 1)]
 
 

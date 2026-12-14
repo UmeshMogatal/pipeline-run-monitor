@@ -5,6 +5,10 @@ Writes two files from the same rows, so local and Snowflake data match:
   deploy/sql/02_seed.sql       the same runs relative to the current UTC time
 
 Run from the repo root:  uv run python scripts/generate_seed.py
+
+The random generators have fixed seeds, so running it again gives the same rows. The tests
+expect exact counts from this data, so if you change anything here, rerun it and update
+the expected numbers in the tests.
 """
 
 import csv
@@ -73,6 +77,8 @@ FIELDS = [
 
 
 def build_runs() -> list[dict]:
+    """Every seed run as a dict, oldest first, with run ids run-0001 upwards."""
+    # Days 27 to 14 back, then 13 to 0 (today), each with its own fixed random seed.
     runs = _scheduled_runs(range(RECENT_DAYS + HISTORY_DAYS - 1, RECENT_DAYS - 1, -1), 7)
     runs += _scheduled_runs(range(RECENT_DAYS - 1, -1, -1), 42)
 
@@ -92,6 +98,7 @@ def build_runs() -> list[dict]:
             "ack_note": "",
         }
     )
+    # Ids follow start time, so a higher id is always a later run.
     runs.sort(key=lambda r: r["started_at"])
     for i, run in enumerate(runs, start=1):
         run["run_id"] = f"run-{i:04d}"
@@ -110,6 +117,7 @@ def _scheduled_runs(days, seed: int) -> list[dict]:
                 finished = started + timedelta(
                     minutes=rng.randint(*minutes), seconds=rng.randint(0, 59)
                 )
+                # Skip today's runs that would not have finished by SEED_NOW yet.
                 if finished > SEED_NOW:
                     continue
                 failed = rng.random() < fail_rate
@@ -139,6 +147,7 @@ def _scheduled_runs(days, seed: int) -> list[dict]:
 
 
 def _iso(value) -> str:
+    """A CSV cell: datetimes as ISO text, everything else as is."""
     return value.isoformat(timespec="seconds") if isinstance(value, datetime) else str(value)
 
 
@@ -155,6 +164,11 @@ UTC_NOW_SQL = "convert_timezone('UTC', current_timestamp())::timestamp_ntz"
 
 
 def _sql_literal(value) -> str:
+    """A value written as SQL text for 02_seed.sql.
+
+    Formatting values into SQL is fine here only because this writes a static script from
+    our own fictional data. The app never does this: it binds every value with ? parameters.
+    """
     if value in ("", None):
         return "null"
     if isinstance(value, datetime):
@@ -163,10 +177,12 @@ def _sql_literal(value) -> str:
         return f"dateadd('second', -{seconds}, {UTC_NOW_SQL})"
     if isinstance(value, int):
         return str(value)
+    # Doubling a single quote is how SQL escapes it inside a string.
     return "'" + str(value).replace("'", "''") + "'"
 
 
 def write_sql(runs: list[dict], path: Path) -> None:
+    """Write 02_seed.sql, which empties PIPELINE_RUNS and inserts the same runs."""
     path.parent.mkdir(parents=True, exist_ok=True)
     rows = ",\n".join("    (" + ", ".join(_sql_literal(r[k]) for k in FIELDS) + ")" for r in runs)
     path.write_text(

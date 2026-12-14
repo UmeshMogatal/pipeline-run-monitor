@@ -1,6 +1,14 @@
+"""The data the app works with: a pipeline run and its possible statuses.
+
+Plain Python with no Streamlit or Snowflake imports, so every layer (rules, services,
+repositories, pages and tests) can share it.
+"""
+
 from dataclasses import dataclass
 from datetime import datetime
 
+# Status values as stored in the table and the seed CSV. Use these names, not raw strings,
+# so a typo is an import error rather than a silent mismatch.
 QUEUED = "queued"
 RUNNING = "running"
 SUCCEEDED = "succeeded"
@@ -13,6 +21,8 @@ FINISHED_STATUSES = (SUCCEEDED, FAILED)
 SCHEDULED = "schedule"
 
 
+# frozen=True: a Run cannot be changed in place. Code that "changes" one builds a new copy
+# with dataclasses.replace, which keeps the memory backend and the tests predictable.
 @dataclass(frozen=True)
 class Run:
     """One execution of a pipeline job. Timestamps are naive UTC."""

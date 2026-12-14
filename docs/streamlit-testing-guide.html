@@ -254,7 +254,7 @@
     <text class="pside" x="478" y="230">one function at a time</text>
   </svg>
   </div>
-  <figcaption>This repo has 96 tests: 68 unit tests (under a second), 19 AppTest tests (about 5 seconds) and 9 browser tests (about 25 seconds). The whole suite runs in about 35 seconds on a laptop.</figcaption>
+  <figcaption>This repo has 97 tests: 68 unit tests (under a second), 19 AppTest tests (about 5 seconds) and 10 browser tests (about 35 seconds). The whole suite runs in about 40 seconds on a laptop.</figcaption>
 </figure>
 
 <h3 id="when">Which layer runs when</h3>
@@ -341,7 +341,7 @@ def app_url():
 def base_url(app_url):
     return app_url</code></pre>
 <p>Overriding pytest-playwright's <code>base_url</code> fixture lets tests call <code>page.goto("/")</code> without knowing the port. Each test gets a new browser page, which is a new Streamlit session with a fresh copy of the seed data.</p>
-<p><code>tests/e2e/test_journey.py</code> has four tests that together follow one user journey:</p>
+<p><code>tests/e2e/test_journey.py</code> has five tests that together follow one user journey:</p>
 <div class="table-wrap">
 <table>
   <thead><tr><th>Test</th><th>What it checks</th></tr></thead>
@@ -349,7 +349,8 @@ def base_url(app_url):
     <tr><td><code>test_overview_shows_the_metrics</code></td><td>The Overview shows 66 runs and 5 open failures.</td></tr>
     <tr><td><code>test_status_filter</code></td><td>On Runs, filtering to <em>failed</em> shows "28 of 276 runs".</td></tr>
     <tr><td><code>test_acknowledge_a_failure</code></td><td>Acknowledging without a note shows the error. With a note it succeeds and the run selector clears.</td></tr>
-    <tr><td><code>test_rerun_then_download_shows_the_queued_run</code></td><td>A rerun disables the Rerun button, and the downloaded CSV has 277 rows including one queued run triggered by <code>e2e.user</code>.</td></tr>
+    <tr><td><code>test_rerun_then_download_shows_the_queued_run</code></td><td>The Rerun button is visible (stray CSS that hides it fails here), a rerun disables it, and the downloaded CSV has 277 rows including one queued run triggered by <code>e2e.user</code>.</td></tr>
+    <tr><td><code>test_note_box_stops_at_the_limit</code></td><td>The note box refuses the 501st character. This is browser behaviour (<code>max_chars</code>) that AppTest's <code>input()</code> skips.</td></tr>
   </tbody>
 </table>
 </div>
@@ -392,7 +393,9 @@ def enter_note(page: Page, text: str) -&gt; None:
     open_runs(page)
     choose_option(page, "Failed run")
 
-    page.get_by_role("button", name="Rerun").click()
+    rerun = page.get_by_role("button", name="Rerun")
+    expect(rerun).to_be_visible()   # a user can only press a button they can see
+    rerun.click()
     expect(page.get_by_text("as a rerun of run-")).to_be_visible()
     expect(page.get_by_role("button", name="Rerun")).to_be_disabled()
 
@@ -417,7 +420,7 @@ def enter_note(page: Page, text: str) -&gt; None:
   <tbody>
     <tr><th scope="row">Folder</th><td><code>tests/unit</code></td><td><code>tests/apptest</code></td><td><code>tests/e2e</code></td></tr>
     <tr><th scope="row">What runs</th><td>One function or class</td><td>The whole script, in the test process, no browser</td><td>The real app server and a real browser</td></tr>
-    <tr><th scope="row">Speed here</th><td>68 tests, under 1 second</td><td>19 tests, about 5 seconds</td><td>9 tests, about 25 seconds, mostly starting the server and browser</td></tr>
+    <tr><th scope="row">Speed here</th><td>68 tests, under 1 second</td><td>19 tests, about 5 seconds</td><td>10 tests, about 35 seconds, mostly starting the server and browser</td></tr>
     <tr><th scope="row">Finds things by</th><td>Calling the code</td><td>Widget <code>key</code> or element type</td><td>Role and label, visible text, or the <code>st-key-*</code> class</td></tr>
     <tr><th scope="row">Catches</th><td>Wrong calculations, edge cases, rule changes, service actions</td><td>Page crashes, widget wiring, callbacks, messages shown, table and metric contents</td><td>Navigation clicks, file downloads, real rendering, text area and dropdown behaviour, whole journeys</td></tr>
     <tr><th scope="row">Cannot catch</th><td>Anything on the page</td><td>Rendering, layout, downloads, page link clicks, browser behaviour</td><td>Snowflake runtime, sign-in and backend behaviour</td></tr>

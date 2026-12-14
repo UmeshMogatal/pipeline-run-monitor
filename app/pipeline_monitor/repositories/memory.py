@@ -1,3 +1,9 @@
+"""Memory backend: runs held in a Python list, loaded from the seed CSV.
+
+Used for local work and every test. bootstrap builds a new one for each browser session
+(see ui/state.py), so each session and each test starts from the same seed.
+"""
+
 import csv
 from dataclasses import replace
 from datetime import datetime
@@ -6,6 +12,8 @@ from pathlib import Path
 from pipeline_monitor.domain.models import Run
 
 
+# CSV cells are always text, and an empty cell means "no value". These turn them back into
+# the types the Run model expects.
 def _dt(value: str) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
 
@@ -19,6 +27,7 @@ def _text(value: str) -> str | None:
 
 
 def load_seed(path: Path) -> list[Run]:
+    """Read app/data/runs.csv (written by scripts/generate_seed.py) into Run objects."""
     with path.open(newline="", encoding="utf-8") as f:
         return [
             Run(
@@ -43,6 +52,7 @@ class MemoryRunRepository:
     """Holds runs in a Python list. Used locally and in tests; changes are not saved."""
 
     def __init__(self, runs: list[Run]):
+        # A copy, so changes here never leak back into the list the caller passed in.
         self._runs = list(runs)
 
     @classmethod
@@ -56,6 +66,7 @@ class MemoryRunRepository:
         self._runs.append(run)
 
     def acknowledge(self, run_id: str, user: str, note: str, at: datetime) -> None:
+        # Runs are frozen, so swap in an updated copy of the matching run.
         self._runs = [
             replace(r, acknowledged_by=user, acknowledged_at=at, ack_note=note)
             if r.run_id == run_id

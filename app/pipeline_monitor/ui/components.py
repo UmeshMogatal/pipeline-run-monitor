@@ -1,9 +1,14 @@
-"""Small display helpers shared by the pages."""
+"""Small display helpers shared by the pages.
+
+Display only: they decide how something looks, never what it means. Anything that decides
+which runs count as what belongs in domain/rules.py instead.
+"""
 
 import streamlit as st
 
 from pipeline_monitor.domain.models import FAILED, QUEUED, RUNNING, SUCCEEDED
 
+# Badge colour and Material icon for each status.
 STATUS_STYLE = {
     SUCCEEDED: ("green", ":material/check_circle:"),
     FAILED: ("red", ":material/error:"),
@@ -30,17 +35,20 @@ STATUS_CHART_COLOR = {
 
 
 def days_label(days: int) -> str:
+    """'today', '1 day ago' or 'N days ago'."""
     if days == 0:
         return "today"
     return "1 day ago" if days == 1 else f"{days} days ago"
 
 
 def status_badge(status: str) -> None:
+    """A coloured badge for a run status, grey for anything unknown."""
     color, icon = STATUS_STYLE.get(status, ("gray", None))
     st.badge(status.capitalize(), icon=icon, color=color)
 
 
 def page_header(title: str, caption: str) -> None:
+    # anchor=False drops the link icon Streamlit adds next to headings.
     st.title(title, anchor=False)
     st.caption(caption)
 

@@ -1,3 +1,16 @@
+"""Overview page: headline numbers, runs per day, open failures and a table of jobs.
+
+Streamlit runs this script from top to bottom on every interaction (choosing a window,
+clicking a button, selecting a cell), and redraws the page from the result. So the code
+reads like a report: fetch the runs, work out the numbers with domain.rules, draw them.
+The page holds no logic of its own, which keeps it short and leaves the rules to the fast
+unit tests. tests/apptest/test_overview_page.py checks what it draws.
+
+Every widget has a key=. The key keeps the widget's value in session state across reruns,
+lets other code set that value, and gives tests a stable handle: AppTest looks widgets up
+by key, and Playwright can use the .st-key-<key> CSS class Streamlit adds.
+"""
+
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -16,18 +29,23 @@ STACK_ORDER = [FAILED, RUNNING, QUEUED, SUCCEEDED]
 
 
 def _short(text: str | None, limit: int = 40) -> str:
+    """The error message cut to fit one line in the Needs attention list."""
     text = text or "No error message recorded."
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
 service = get_service()
-# Everything on this page is in local time (IST), so days start at local midnight.
+# Everything on this page is in local time (IST), so days start at local midnight. The shift
+# is for display only: the stored data and the service stay in UTC.
 now = service.now() + config.DISPLAY_OFFSET
 all_runs = rules.shift_times(service.runs(), config.DISPLAY_OFFSET)
 
+# Title on the left, window picker on the right.
 with st.container(horizontal=True, vertical_alignment="bottom"):
     with st.container(gap=None):
         st.title("Overview", anchor=False)
+        # A placeholder: the caption needs the run count, which depends on the window chosen
+        # below, so it is filled in further down but still shows under the title.
         caption = st.empty()
     window = st.segmented_control(
         "Window",
@@ -38,6 +56,7 @@ with st.container(horizontal=True, vertical_alignment="bottom"):
         width="content",
     )
 
+# A segmented control returns None when the user clicks the selected option off again.
 days = WINDOWS[window or "7 days"]
 start, end, prev_start, prev_end = rules.window_bounds(now.date(), days)
 recent = rules.runs_between(all_runs, start, end)
@@ -49,6 +68,7 @@ caption.caption(
 
 if not recent:
     st.info("No runs in this window.", icon=":material/info:")
+    # st.stop() ends this run of the script here, so nothing below is drawn.
     st.stop()
 
 open_now = rules.open_failures(all_runs)
@@ -65,6 +85,8 @@ failed, prev_failed = rules.failed_count(recent), rules.failed_count(previous)
 avg, prev_avg = rules.average_duration(recent), rules.average_duration(previous)
 oldest = max((rules.days_open(r, now) for r in open_now), default=None)
 
+# The deltas compare with the previous window and are left out when there is nothing to
+# compare with. Open failures has no trend line: it counts failures from any date.
 k1, k2, k3, k4 = st.columns(4)
 k1.metric(
     "Success rate",
@@ -82,6 +104,7 @@ k2.metric(
     "Failed runs",
     failed,
     delta=f"{failed - prev_failed:+d} {vs}" if previous else None,
+    # inverse: more failures is bad, so an increase shows in red.
     delta_color="inverse",
     chart_data=trend["failed"].tolist(),
     chart_type="bar",
@@ -113,6 +136,8 @@ k4.metric(
 
 chart_col, attention_col = st.columns([2, 1])
 
+# Stacked bars: one bar per day, split by status. The counts come from rules.daily_outcomes,
+# which has a row for every day and status, so a day with no runs still gets its place.
 with chart_col.container(border=True, height=PANEL_HEIGHT):
     st.markdown("**Runs per day**")
     outcomes = pd.DataFrame(
@@ -125,6 +150,7 @@ with chart_col.container(border=True, height=PANEL_HEIGHT):
         alt.Chart(outcomes)
         .mark_bar(width={"band": 0.7})
         .encode(
+            # sort=None keeps the days in date order rather than sorting the labels as text.
             x=alt.X("label:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("runs:Q", title=None, axis=alt.Axis(tickMinStep=1, format="d")),
             color=alt.Color(
@@ -143,6 +169,7 @@ with chart_col.container(border=True, height=PANEL_HEIGHT):
                 alt.Tooltip("runs:Q", title="Runs"),
             ],
         )
+        # Leaves room in the panel for the heading and the legend.
         .properties(height=PANEL_HEIGHT - 85)
     )
     st.altair_chart(chart, width="stretch")
@@ -151,6 +178,8 @@ with attention_col.container(border=True, height=PANEL_HEIGHT):
     with st.container(horizontal=True, vertical_alignment="center"):
         st.markdown(f"**Needs attention** :red-badge[{len(open_now)}]")
         st.space("stretch")
+        # st.button returns True only in the run straight after the click. open_runs_page
+        # stores the filters, then st.switch_page ends this run and opens the Runs page.
         if st.button(
             "All failures", key="attention_all", type="tertiary", icon=":material/list_alt:"
         ):
@@ -162,6 +191,7 @@ with attention_col.container(border=True, height=PANEL_HEIGHT):
             with st.container(gap=None):
                 st.markdown(f"**{run.job_name}** :gray[· {days_label(rules.days_open(run, now))}]")
                 st.caption(_short(run.error_message))
+            # One button per failure, so the key includes the run id to keep keys unique.
             if st.button(
                 "Review",
                 key=f"review_{run.run_id}",
@@ -174,7 +204,10 @@ with st.container(border=True):
     st.markdown("**Jobs**")
     st.caption("Click a job to see its runs.")
     jobs = pd.DataFrame(rules.job_summary(recent))
+    # ProgressColumn below shows 0 to 100, not a fraction.
     jobs["success_rate"] = jobs["success_rate"] * 100
+    # on_select="rerun" makes a click on a cell rerun the script, and st.dataframe then
+    # returns the selection, which drives the drill-down below.
     event = st.dataframe(
         style_status(jobs, "last_status"),
         hide_index=True,
@@ -207,6 +240,7 @@ with st.container(border=True):
             "durations": st.column_config.LineChartColumn("Duration per run", y_min=0),
         },
     )
+    # Any cell in a row picks that row's job, whichever column was clicked.
     if event.selection.cells:
         row, _column = event.selection.cells[0]
         open_runs_page(jobs=[jobs.iloc[row]["job"]])

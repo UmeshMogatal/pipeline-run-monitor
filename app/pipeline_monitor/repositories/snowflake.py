@@ -1,6 +1,9 @@
 """Snowflake backend. Reads and writes the PIPELINE_RUNS table in the app's own schema.
 
 Every value is passed as a bound parameter; nothing is formatted into the SQL text.
+
+Unit tests and AppTest never reach this file: they use the memory backend. It is checked by
+the opt-in smoke tests in tests/integration/, which run against the sandbox only.
 """
 
 from datetime import datetime
@@ -14,6 +17,8 @@ _COLUMNS = (
 
 
 class SnowflakeRunRepository:
+    """Implements RunRepository on the PIPELINE_RUNS table, through a Snowpark session."""
+
     def __init__(self, session):
         self._session = session
 
@@ -23,6 +28,7 @@ class SnowflakeRunRepository:
             "error_message, triggered_by, rerun_of, acknowledged_by, acknowledged_at, ack_note "
             "from PIPELINE_RUNS order by started_at desc"
         ).collect()
+        # Snowflake returns unquoted column names in upper case.
         return [
             Run(
                 run_id=r["RUN_ID"],
@@ -64,6 +70,7 @@ class SnowflakeRunRepository:
     def acknowledge(self, run_id: str, user: str, note: str, at: datetime) -> None:
         self._session.sql(
             "update PIPELINE_RUNS set acknowledged_by = ?, acknowledged_at = ?, ack_note = ? "
+            # "acknowledged_by is null" stops a second user overwriting the first acknowledgement.
             "where run_id = ? and acknowledged_by is null",
             params=[user, at, note, run_id],
         ).collect()

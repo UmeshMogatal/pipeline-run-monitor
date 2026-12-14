@@ -37,7 +37,7 @@ Run from the repo root unless noted.
 ```sh
 uv sync                              # create .venv from uv.lock
 cd app && uv run streamlit run streamlit_app.py   # run locally (from app/ for the theme)
-uv run pytest                        # all tests, about 20 s
+uv run pytest                        # all tests, about 40 s
 uv run pytest tests/unit tests/apptest --cov   # coverage of app/ (e2e is not measured); HTML in htmlcov/
 uv run pytest tests/unit             # rules and services, under a second
 uv run pytest tests/apptest          # AppTest, a few seconds
@@ -119,7 +119,7 @@ docs/streamlit-testing-guide.html  testing guide
   `at.button_group` and `set_value` takes a list. Clicking another widget on that page
   then fails unless the control was set first (see `click()` in `test_overview_page.py`).
 - Playwright: `tests/e2e/conftest.py` starts one `streamlit run` per session on a free
-  port. Text areas only send their value on Ctrl+Enter or blur, so `enter_note` presses
+  port and raises the `expect` timeout to 10 s, because the first page can be slow to warm up. Text areas only send their value on Ctrl+Enter or blur, so `enter_note` presses
   Ctrl+Enter before the next click.
 
 ## Snowflake
@@ -139,7 +139,9 @@ docs/streamlit-testing-guide.html  testing guide
 
 ## Style
 
-- Python: ruff, line length 100. Comments only when the reason isn't obvious.
+- Python: ruff, line length 100. This is a teaching repo that is shown on screen, so comment
+  generously: each test says what behaviour it protects, and code says why it is built the
+  way it is (testing mechanics, Streamlit reruns, layer boundaries). Don't restate a line.
 - Design: dark ink `#1F242F`, grey text `#5D6471`, lime accent `#EEFB87`, borders
   `#E5E8EE`. The app gets this from `config.toml` (lime is too light for white button
   text, so primary is the ink colour). Prefer native Streamlit layout and theme over CSS.
