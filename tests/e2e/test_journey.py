@@ -105,8 +105,9 @@ def test_rerun_then_download_shows_the_queued_run(page: Page):
     open_runs(page)
     choose_option(page, "Failed run")
 
-    # A user can only press a button they can see. Checking this first makes a hidden
-    # button (say, from stray CSS) fail here, clearly, instead of a step later.
+    # A user can only press a button they can see. If stray CSS hides it, this test fails:
+    # here, or a moment later when the button cannot be found to check it is disabled (the
+    # button can show for an instant while the page redraws, before the CSS applies).
     rerun = page.get_by_role("button", name="Rerun")
     expect(rerun).to_be_visible()
 

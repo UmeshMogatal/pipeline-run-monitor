@@ -349,7 +349,7 @@ def base_url(app_url):
     <tr><td><code>test_overview_shows_the_metrics</code></td><td>The Overview shows 66 runs and 5 open failures.</td></tr>
     <tr><td><code>test_status_filter</code></td><td>On Runs, filtering to <em>failed</em> shows "28 of 276 runs".</td></tr>
     <tr><td><code>test_acknowledge_a_failure</code></td><td>Acknowledging without a note shows the error. With a note it succeeds and the run selector clears.</td></tr>
-    <tr><td><code>test_rerun_then_download_shows_the_queued_run</code></td><td>The Rerun button is visible (stray CSS that hides it fails here), a rerun disables it, and the downloaded CSV has 277 rows including one queued run triggered by <code>e2e.user</code>.</td></tr>
+    <tr><td><code>test_rerun_then_download_shows_the_queued_run</code></td><td>The Rerun button is visible (stray CSS that hides it makes this test fail), a rerun disables it, and the downloaded CSV has 277 rows including one queued run triggered by <code>e2e.user</code>.</td></tr>
     <tr><td><code>test_note_box_stops_at_the_limit</code></td><td>The note box refuses the 501st character. This is browser behaviour (<code>max_chars</code>) that AppTest's <code>input()</code> skips.</td></tr>
   </tbody>
 </table>
