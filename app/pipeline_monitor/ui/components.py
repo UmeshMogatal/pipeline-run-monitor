@@ -20,13 +20,28 @@ STATUS_TEXT_COLOR = {
 }
 
 
+# Chart colours by status. Successful runs are a quiet grey so that failures stand out.
+STATUS_CHART_COLOR = {
+    SUCCEEDED: "#C3C8D1",
+    FAILED: "#D92D43",
+    RUNNING: "#4B2EB6",
+    QUEUED: "#5D6471",
+}
+
+
+def days_label(days: int) -> str:
+    if days == 0:
+        return "today"
+    return "1 day ago" if days == 1 else f"{days} days ago"
+
+
 def status_badge(status: str) -> None:
     color, icon = STATUS_STYLE.get(status, ("gray", None))
     st.badge(status.capitalize(), icon=icon, color=color)
 
 
 def page_header(title: str, caption: str) -> None:
-    st.title(title)
+    st.title(title, anchor=False)
     st.caption(caption)
 
 

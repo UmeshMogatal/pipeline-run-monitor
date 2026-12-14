@@ -1,4 +1,4 @@
-"""Generate the fictional seed data: 14 days of runs for five made-up jobs.
+"""Generate the fictional seed data: 28 days of runs for five made-up jobs.
 
 Writes two files from the same rows, so local and Snowflake data match:
   app/data/runs.csv            absolute times, relative to config.SEED_NOW
@@ -14,7 +14,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SEED_NOW = datetime(2026, 1, 15, 9, 0)  # keep in step with app/pipeline_monitor/config.py
-DAYS = 14
+# Four weeks, so the 14-day view always has 14 days before it to compare with. The two
+# halves use separate random generators: adding older history leaves the latest 14 days,
+# and the numbers the tests expect from them, unchanged.
+RECENT_DAYS = 14
+HISTORY_DAYS = 14
 SLOTS = (2, 14)  # scheduler runs every job at 02:00 and 14:00 UTC
 
 # job name, minute offset in its slot, failure rate, rows per run, minutes per run
@@ -69,9 +73,36 @@ FIELDS = [
 
 
 def build_runs() -> list[dict]:
-    rng = random.Random(42)
+    runs = _scheduled_runs(range(RECENT_DAYS + HISTORY_DAYS - 1, RECENT_DAYS - 1, -1), 7)
+    runs += _scheduled_runs(range(RECENT_DAYS - 1, -1, -1), 42)
+
+    # One job still running "now", so the app has an unfinished run to handle.
+    runs.append(
+        {
+            "job_name": "build_daily_sales",
+            "started_at": SEED_NOW - timedelta(minutes=12),
+            "finished_at": "",
+            "status": "running",
+            "rows_loaded": "",
+            "error_message": "",
+            "triggered_by": "schedule",
+            "rerun_of": "",
+            "acknowledged_by": "",
+            "acknowledged_at": "",
+            "ack_note": "",
+        }
+    )
+    runs.sort(key=lambda r: r["started_at"])
+    for i, run in enumerate(runs, start=1):
+        run["run_id"] = f"run-{i:04d}"
+    return runs
+
+
+def _scheduled_runs(days, seed: int) -> list[dict]:
+    """Runs on the given days (counted back from SEED_NOW), oldest first."""
+    rng = random.Random(seed)
     runs = []
-    for day in range(DAYS - 1, -1, -1):
+    for day in days:
         base = (SEED_NOW - timedelta(days=day)).replace(hour=0, minute=0)
         for hour in SLOTS:
             for job, offset, fail_rate, rows, minutes in JOBS:
@@ -97,32 +128,13 @@ def build_runs() -> list[dict]:
                     "acknowledged_at": "",
                     "ack_note": "",
                 }
-                # Older failures have mostly been dealt with; the last three days are open.
-                if failed and day >= 3 and rng.random() < 0.7:
+                # Older failures have mostly been dealt with, and anything older than two
+                # weeks has been. The last three days are still open.
+                if failed and day >= 3 and (day >= RECENT_DAYS or rng.random() < 0.7):
                     run["acknowledged_by"] = "alex.morgan"
                     run["acknowledged_at"] = finished + timedelta(hours=rng.randint(1, 6))
                     run["ack_note"] = rng.choice(ACK_NOTES)
                 runs.append(run)
-
-    # One job still running "now", so the app has an unfinished run to handle.
-    runs.append(
-        {
-            "job_name": "build_daily_sales",
-            "started_at": SEED_NOW - timedelta(minutes=12),
-            "finished_at": "",
-            "status": "running",
-            "rows_loaded": "",
-            "error_message": "",
-            "triggered_by": "schedule",
-            "rerun_of": "",
-            "acknowledged_by": "",
-            "acknowledged_at": "",
-            "ack_note": "",
-        }
-    )
-    runs.sort(key=lambda r: r["started_at"])
-    for i, run in enumerate(runs, start=1):
-        run["run_id"] = f"run-{i:04d}"
     return runs
 
 

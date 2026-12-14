@@ -45,7 +45,7 @@ def test_memory_backend_loads_the_seed():
     service = bootstrap.build_service()
 
     assert isinstance(service._repo, MemoryRunRepository)
-    assert len(service.runs()) == 136
+    assert len(service.runs()) == 276
 
 
 def test_service_uses_the_app_clock():

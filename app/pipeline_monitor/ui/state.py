@@ -36,6 +36,31 @@ def current_user() -> str:
     )
 
 
+_RUNS_PRESET_KEY = "_runs_preset"
+RUNS_PAGE = "views/runs.py"
+
+
+def open_runs_page(
+    *, jobs: list[str] | None = None, statuses: list[str] | None = None, run_id: str | None = None
+) -> None:
+    """Drill down to the Runs page with its filters set, or with a failed run chosen.
+
+    The page reads these with take_runs_preset() before it draws its widgets, because a
+    widget's value can only be set through session state before the widget exists.
+    """
+    st.session_state[_RUNS_PRESET_KEY] = {
+        "jobs": list(jobs or []),
+        "statuses": list(statuses or []),
+        "run_id": run_id,
+    }
+    st.switch_page(RUNS_PAGE)
+
+
+def take_runs_preset() -> dict | None:
+    """The drill-down another page asked for, once. None when the page was opened directly."""
+    return st.session_state.pop(_RUNS_PRESET_KEY, None)
+
+
 def flash(kind: str, message: str) -> None:
     """Queue a message for the next run. Callbacks run before the page redraws."""
     st.session_state[_FLASH_KEY] = (kind, message)

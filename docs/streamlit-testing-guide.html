@@ -254,7 +254,7 @@
     <text class="pside" x="478" y="230">one function at a time</text>
   </svg>
   </div>
-  <figcaption>This repo has 49 tests: 35 unit tests (well under a second), 10 AppTest tests (about 3 seconds) and 4 browser tests (about 15 seconds). The whole suite runs in about 20 seconds on a laptop.</figcaption>
+  <figcaption>This repo has 96 tests: 68 unit tests (under a second), 19 AppTest tests (about 5 seconds) and 9 browser tests (about 25 seconds). The whole suite runs in about 35 seconds on a laptop.</figcaption>
 </figure>
 
 <h3 id="when">Which layer runs when</h3>
@@ -302,15 +302,16 @@
     runs_page.multiselect(key="filter_statuses").set_value([FAILED]).run()
 
     assert set(table(runs_page)["status"]) == {FAILED}
-    assert len(table(runs_page)) == 12</code></pre>
+    assert len(table(runs_page)) == 28</code></pre>
 <p>Note the <code>.run()</code> after <code>set_value</code>. Changing a widget does nothing until you run the script again, exactly like a real rerun in the browser. Each test gets a new AppTest, so a new session and a fresh copy of the seed data.</p>
-<p>AppTest cannot see what the browser draws: layout, theme, charts as pictures, anything done in JavaScript. Some elements have no AppTest controls at all. In this app that means the <em>Download CSV</em> button (you cannot get the file) and the <em>Handle failures</em> page link (you cannot click it, so tests use <code>switch_page</code> instead).</p>
+<p>AppTest cannot see what the browser draws: layout, theme, charts as pictures, anything done in JavaScript. Some elements have no AppTest controls at all. In this app that means the <em>Download CSV</em> button (you cannot get the file) and a click on a table cell (the Jobs table on the Overview opens a job's runs when clicked, so that drill-down is tested in Playwright).</p>
 <div class="note">
-<p><strong>Three AppTest surprises in this app.</strong></p>
+<p><strong>Four AppTest surprises in this app.</strong></p>
 <ul>
   <li>AppTest supplies a fake <code>st.user</code> whose email is <code>test@example.com</code>. <code>current_user()</code> in <code>ui/state.py</code> checks the Snowflake user name first, then <code>APP_USER</code>, then the email, so tests that set <code>APP_USER=test.user</code> see <code>test.user</code> on acknowledgements.</li>
-  <li>A selectbox's <code>set_value</code> takes the option value (here the run id, such as <code>run-0134</code>), not the formatted label shown in the dropdown.</li>
+  <li>A selectbox's <code>set_value</code> takes the option value (here the run id, such as <code>run-0274</code>), not the formatted label shown in the dropdown.</li>
   <li><code>st.segmented_control</code> appears as <code>at.button_group</code>, and its <code>set_value</code> takes a list: <code>overview.button_group[0].set_value(["14 days"]).run()</code>.</li>
+  <li>After that, clicking any other widget on the same page fails with <code>ValueError: ... is not in list</code>: on the rerun AppTest reads the segmented control's stored value as a list of characters. Set the control explicitly before the click. <code>tests/apptest/test_overview_page.py</code> has a small <code>click()</code> helper that does this.</li>
 </ul>
 </div>
 
@@ -346,25 +347,26 @@ def base_url(app_url):
   <thead><tr><th>Test</th><th>What it checks</th></tr></thead>
   <tbody>
     <tr><td><code>test_overview_shows_the_metrics</code></td><td>The Overview shows 66 runs and 5 open failures.</td></tr>
-    <tr><td><code>test_status_filter</code></td><td>On Runs, filtering to <em>failed</em> shows "12 of 136 runs".</td></tr>
+    <tr><td><code>test_status_filter</code></td><td>On Runs, filtering to <em>failed</em> shows "28 of 276 runs".</td></tr>
     <tr><td><code>test_acknowledge_a_failure</code></td><td>Acknowledging without a note shows the error. With a note it succeeds and the run selector clears.</td></tr>
-    <tr><td><code>test_rerun_then_download_shows_the_queued_run</code></td><td>A rerun disables the Rerun button, and the downloaded CSV has 137 rows including one queued run triggered by <code>e2e.user</code>.</td></tr>
+    <tr><td><code>test_rerun_then_download_shows_the_queued_run</code></td><td>A rerun disables the Rerun button, and the downloaded CSV has 277 rows including one queued run triggered by <code>e2e.user</code>.</td></tr>
   </tbody>
 </table>
 </div>
-<p><code>tests/e2e/test_overview.py</code> adds four tests for the Overview page, aimed at what AppTest cannot see: whether things were actually drawn.</p>
+<p><code>tests/e2e/test_overview.py</code> adds five tests for the Overview page, aimed at what AppTest cannot see: whether things were drawn, where they ended up, and clicks on things that are not widgets.</p>
 <div class="table-wrap">
 <table>
   <thead><tr><th>Test</th><th>What it checks</th></tr></thead>
   <tbody>
-    <tr><td><code>test_switching_to_14_days_updates_the_metrics</code></td><td>Clicking <em>14 days</em> changes Runs from 66 to 136, while Open failures stays at 5.</td></tr>
-    <tr><td><code>test_failures_chart_is_drawn</code></td><td>The chart has a real size, its axis labels run from Fri 09 to Thu 15, and the page shows no exception.</td></tr>
-    <tr><td><code>test_needs_attention_links_to_the_runs_page</code></td><td>The <em>Handle failures</em> link opens the Runs page, with the <code>/runs</code> address and the Download CSV button.</td></tr>
-    <tr><td><code>test_jobs_table_is_drawn</code></td><td>The jobs table is on screen at a real size.</td></tr>
+    <tr><td><code>test_switching_to_14_days_updates_the_metrics</code></td><td>Clicking <em>14 days</em> changes the caption from 66 to 136 runs and Failed runs from 7 to 12, while Open failures stays at 5.</td></tr>
+    <tr><td><code>test_headline_cards_line_up</code></td><td>The four headline cards sit on one line at the same height. Only a browser knows where things end up.</td></tr>
+    <tr><td><code>test_runs_chart_is_drawn</code></td><td>The <em>Runs per day</em> chart has a real size, its axis labels run from Fri 09 to Thu 15, and the page shows no exception.</td></tr>
+    <tr><td><code>test_review_opens_the_failure_on_the_runs_page</code></td><td>A failure's <em>Review</em> button opens the <code>/runs</code> address with that failure already chosen.</td></tr>
+    <tr><td><code>test_clicking_a_job_opens_its_runs</code></td><td>Clicking the first row of the Jobs table opens the Runs page filtered to that job: 56 of 276 runs.</td></tr>
   </tbody>
 </table>
 </div>
-<div class="note"><p>Tables and charts are drawn on a canvas, so the browser cannot read the numbers or job names in them. A chart does expose its axis labels as text, which is why the chart test can check the days. Table cells are not exposed at all, so the jobs table test only confirms it was drawn. The rows themselves are checked in AppTest (<code>overview.dataframe[0].value</code>), which reads the data before it is drawn. This is a good example of splitting work between the layers: AppTest checks the values, Playwright checks that a user can see something.</p></div>
+<div class="note"><p>Tables and charts are drawn on a canvas, so the browser cannot read the numbers or job names in them. A chart does expose its axis labels as text, which is why the chart test can check the days. Table cells are not exposed at all, so the job drill-down test scrolls the table into view and clicks a position: the first row, one header height down. A position click does not scroll the page for you. The rows themselves are checked in AppTest (<code>overview.dataframe[0].value</code>), which reads the data before it is drawn. This is a good example of splitting work between the layers: AppTest checks the values, Playwright checks that a user can see something.</p></div>
 <p>Two helpers deal with how Streamlit widgets behave in a browser. Dropdowns are found by their label as a <em>combobox</em> (the accessibility role for a dropdown), and a text area only sends its value to the server on Ctrl+Enter or when it loses focus:</p>
 <span class="file">tests/e2e/test_journey.py</span>
 <pre><code>def choose_option(page: Page, label: str, option: str | None = None) -&gt; None:
@@ -401,7 +403,7 @@ def enter_note(page: Page, text: str) -&gt; None:
     assert download.suggested_filename == "pipeline_runs.csv"
     with open(download.path(), encoding="utf-8") as f:
         rows = list(csv.DictReader(io.StringIO(f.read())))
-    assert len(rows) == 137
+    assert len(rows) == 277
     queued = [r for r in rows if r["status"] == "queued"]
     assert len(queued) == 1
     assert queued[0]["triggered_by"] == "e2e.user"</code></pre>
@@ -415,7 +417,7 @@ def enter_note(page: Page, text: str) -&gt; None:
   <tbody>
     <tr><th scope="row">Folder</th><td><code>tests/unit</code></td><td><code>tests/apptest</code></td><td><code>tests/e2e</code></td></tr>
     <tr><th scope="row">What runs</th><td>One function or class</td><td>The whole script, in the test process, no browser</td><td>The real app server and a real browser</td></tr>
-    <tr><th scope="row">Speed here</th><td>35 tests, well under 1 second</td><td>10 tests, about 3 seconds</td><td>4 tests, about 15 seconds, mostly starting the server and browser</td></tr>
+    <tr><th scope="row">Speed here</th><td>68 tests, under 1 second</td><td>19 tests, about 5 seconds</td><td>9 tests, about 25 seconds, mostly starting the server and browser</td></tr>
     <tr><th scope="row">Finds things by</th><td>Calling the code</td><td>Widget <code>key</code> or element type</td><td>Role and label, visible text, or the <code>st-key-*</code> class</td></tr>
     <tr><th scope="row">Catches</th><td>Wrong calculations, edge cases, rule changes, service actions</td><td>Page crashes, widget wiring, callbacks, messages shown, table and metric contents</td><td>Navigation clicks, file downloads, real rendering, text area and dropdown behaviour, whole journeys</td></tr>
     <tr><th scope="row">Cannot catch</th><td>Anything on the page</td><td>Rendering, layout, downloads, page link clicks, browser behaviour</td><td>Snowflake runtime, sign-in and backend behaviour</td></tr>
@@ -693,7 +695,7 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
 
     assert table(runs_page)["acknowledged_by"].isna().all()
     assert len(table(runs_page)) == 5</code></pre>
-<p>The seed data has 12 failed runs, of which 5 are still open, so the expected count is known in advance.</p>
+<p>The seed data has 28 failed runs, of which 5 are still open, so the expected count is known in advance.</p>
 <p><strong>Step 3: decide whether a browser test is needed.</strong> Only add one when the browser matters. A toggle that filters a table is covered by AppTest. If the feature changed what the CSV download contains, extend the existing download test in <code>tests/e2e/</code> instead of writing a new journey.</p>
 <p><strong>Step 4: run everything</strong> with <code>uv run pytest</code>, then open the app locally and try it once by hand.</p>
 
@@ -706,7 +708,7 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
   <dt>Give every widget a key</dt>
   <dd><code>key="filter_statuses"</code> lets AppTest find the widget with <code>at.multiselect(key="filter_statuses")</code> and Playwright with <code>.st-key-filter_statuses</code>. Finding widgets by position (<code>at.button[2]</code>) breaks as soon as someone adds a button above it.</dd>
   <dt>Use a fixed clock and fixed seed data</dt>
-  <dd>The app reads the time through <code>config.now()</code>, which <code>APP_NOW</code> can pin, and the service takes its clock as an argument. The seed data in <code>app/data/runs.csv</code> is generated by <code>scripts/generate_seed.py</code> with a fixed random seed. Together these make the numbers on screen the same on every machine and every day, so tests can assert exact values like 136 runs and 5 open failures. If you regenerate the seed with different settings, expect to update those numbers in the tests.</dd>
+  <dd>The app reads the time through <code>config.now()</code>, which <code>APP_NOW</code> can pin, and the service takes its clock as an argument. The seed data in <code>app/data/runs.csv</code> is generated by <code>scripts/generate_seed.py</code> with a fixed random seed. Together these make the numbers on screen the same on every machine and every day, so tests can assert exact values like 276 runs and 5 open failures. The seed covers 28 days, so the 14-day view always has the 14 days before it to compare with. If you regenerate the seed with different settings, expect to update those numbers in the tests.</dd>
   <dt>Use callbacks for actions</dt>
   <dd>Buttons call a function through <code>on_click</code> (see <code>_acknowledge</code> and <code>_rerun</code> in <code>views/runs.py</code>). Streamlit runs the callback before it redraws the page, so the page always shows the result of the action, and the callback can store a message to show on that redraw. Tests then check the visible outcome: a success or error message and the updated table.</dd>
   <dt>One service per session</dt>
