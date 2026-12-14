@@ -38,7 +38,7 @@ Run from the repo root unless noted.
 uv sync                              # create .venv from uv.lock
 cd app && uv run streamlit run streamlit_app.py   # run locally (from app/ for the theme)
 uv run pytest                        # all tests, about 20 s
-uv run pytest tests/unit tests/apptest --cov   # coverage of app/ (e2e is not measured)
+uv run pytest tests/unit tests/apptest --cov   # coverage of app/ (e2e is not measured); HTML in htmlcov/
 uv run pytest tests/unit             # rules and services, under a second
 uv run pytest tests/apptest          # AppTest, a few seconds
 uv run playwright install chromium   # once per machine

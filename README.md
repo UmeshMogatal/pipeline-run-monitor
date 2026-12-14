@@ -32,7 +32,7 @@ uv run pytest tests/unit tests/apptest --cov   # coverage report with missing li
 
 Coverage measures `app/` for the unit and AppTest layers. Playwright starts Streamlit in a
 separate process, so it is not counted. Use the report to find untested code, not as a score.
-Add `--cov-report=html` for a browsable report in `htmlcov/`.
+It also writes a browsable HTML report: open `htmlcov/index.html`.
 
 ## Layout
 

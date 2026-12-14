@@ -719,9 +719,8 @@ shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses, hide_acknowledged
 
 <h3 id="coverage">Measuring coverage</h3>
 <p>Coverage shows which lines of the app ran while the tests ran. It is a way to find code nobody tests, not a score to maximise. The project uses <code>pytest-cov</code>, configured under <code>[tool.coverage]</code> in <code>pyproject.toml</code>:</p>
-<pre><code>uv run pytest tests/unit tests/apptest --cov
-uv run pytest tests/unit tests/apptest --cov --cov-report=html   <span class="c"># browsable report in htmlcov/</span></code></pre>
-<p>The report has one row per file under <code>app/</code>, with the share of lines and branches that ran and, in the <em>Missing</em> column, the line numbers that did not. Branch coverage is on, so an <code>if</code> whose <code>else</code> never ran counts as a gap even if every line ran at least once.</p>
+<pre><code>uv run pytest tests/unit tests/apptest --cov</code></pre>
+<p>This prints a table in the terminal and writes an HTML report to <code>htmlcov/</code>. Open <code>htmlcov/index.html</code> in a browser for a sortable file list. Clicking a file shows its source with the lines no test reached highlighted. The terminal table has one row per file under <code>app/</code>, with the share of lines and branches that ran and, in the <em>Missing</em> column, the line numbers that did not. Branch coverage is on, so an <code>if</code> whose <code>else</code> never ran counts as a gap even if every line ran at least once.</p>
 
 <p><strong>What is measured.</strong> Unit tests and AppTest run the app code inside the pytest process, so they are counted. Playwright starts Streamlit as a separate process, so its runs are not. The browser tests still matter, because downloads and navigation are things coverage cannot see, but they do not show up in the numbers.</p>
 
@@ -729,11 +728,11 @@ uv run pytest tests/unit tests/apptest --cov --cov-report=html   <span class="c"
 <ul>
   <li><code>domain/</code> and <code>services/</code> should be close to fully covered by unit tests. Gaps here are usually missing tests for a rule.</li>
   <li><code>views/</code> and <code>ui/</code> are reached through AppTest. A page branch that never runs usually means a widget state no test sets.</li>
-  <li><code>bootstrap.py</code> and <code>config.py</code> are partly uncovered on purpose. The Snowflake branches need a real session or credentials, and the tests never connect to Snowflake. Pure logic in these files, such as rejecting an invalid <code>APP_BACKEND</code>, can be unit tested with environment variables and fakes.</li>
+  <li><code>bootstrap.py</code> and <code>config.py</code> are fully covered even though the tests never connect to Snowflake. <code>tests/unit/test_config.py</code> and <code>test_bootstrap.py</code> reach the Snowflake branches with environment variables, a patched <code>st.secrets</code> and fake Snowpark modules. A fake like this checks the wiring, not the real connection.</li>
   <li><code>repositories/snowflake.py</code> is expected to show as uncovered. It is checked by hand on the sandbox after a deploy (see <a href="#limits">Limitations</a>).</li>
 </ul>
 <div class="note"><p>A line that ran is not a line that was checked. A test that calls a function and asserts nothing still counts as coverage. Use the report to decide where to write the next test, and judge the quality of the existing ones by their assertions.</p></div>
-<p>CI prints the same report on every run of the unit and AppTest job and attaches <code>coverage.xml</code> as an artifact. There is no minimum yet, so a drop in coverage does not fail the build. If you add one, set it with <code>--cov-fail-under=&lt;percent&gt;</code> once the current figure is steady.</p>
+<p>CI prints the same table on every run of the unit and AppTest job and attaches the HTML report as a <code>coverage-report</code> artifact. Download the zip from the run page, unpack it and open <code>index.html</code>. There is no minimum yet, so a drop in coverage does not fail the build. If you add one, set it with <code>--cov-fail-under=&lt;percent&gt;</code> once the current figure is steady.</p>
 
 <h3 id="codegen">Recording a first browser test</h3>
 <p>Playwright can write a first draft of a test while you click. Start the app in one terminal (see <a href="#run-app">Running the app locally</a>), then in a second terminal:</p>
@@ -766,7 +765,7 @@ uv run pytest tests/unit tests/apptest --cov --cov-report=html   <span class="c"
 <!-- ============================================================ -->
 <h2 id="limits">5. Limitations and next steps</h2>
 <ul>
-  <li><strong>No CI yet.</strong> Tests only run when someone runs them. The next step is a pipeline that runs unit and AppTest tests on every pull request, with the browser tests after installing Chromium on the runner.</li>
+  <li><strong>CI has no gates beyond passing tests.</strong> <code>.github/workflows/ci.yml</code> runs lint, unit and AppTest tests, and the Playwright tests on every push to <code>main</code> and every pull request. It does not yet enforce a minimum coverage, and it does not block merging, which needs a branch protection rule on GitHub.</li>
   <li><strong>Browser tests run against the local app.</strong> Opening the app on Streamlit in Snowflake means signing in through Snowflake SSO, which needs its own handling (a stored sign-in or a dedicated test identity) before Playwright can run there.</li>
   <li><strong>The Snowflake backend is checked by hand.</strong> <code>repositories/snowflake.py</code> and the deploy scripts are exercised manually on the sandbox, and that first manual run has not happened yet. A later layer could run a few integration tests against a throwaway schema in the sandbox, skipped by default.</li>
   <li><strong>Transitive package versions can differ.</strong> The main packages are pinned to match Snowflake, but their dependencies are resolved separately locally and in Snowflake, which the sandbox check covers for now.</li>

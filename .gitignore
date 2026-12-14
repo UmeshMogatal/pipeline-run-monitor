@@ -4,7 +4,6 @@ __pycache__/
 .ruff_cache/
 test-results/
 .coverage
-coverage.xml
 htmlcov/
 .streamlit/secrets.toml
 app/.streamlit/secrets.toml
