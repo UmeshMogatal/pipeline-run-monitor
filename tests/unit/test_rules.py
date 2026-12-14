@@ -234,6 +234,8 @@ class TestDaysOpen:
             (datetime(2026, 1, 14, 23, 59), 1),  # yesterday, even if only minutes ago
             (datetime(2026, 1, 5, 9, 0), 10),
         ],
+        # Readable names in the test report, such as test_counts_calendar_days[yesterday-23:59].
+        ids=["earlier-today", "yesterday-23:59", "ten-days-ago"],
     )
     def test_counts_calendar_days(self, started, expected):
         run = make_run(started_at=started)

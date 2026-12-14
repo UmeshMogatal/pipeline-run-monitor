@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testing Streamlit in Snowflake apps: talk and speaker script</title>
+<style>
+  :root {
+    --ink: #1F242F; --grey: #5D6471; --lime: #EEFB87; --lime-soft: #F6FCC9; --border: #E5E8EE;
+    --soft: #F2F3F9; --card: #F3F4F7; --red: #D92D43; --green: #3D7A1F; --amber: #8A5A00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+         color: var(--ink); background: var(--soft); line-height: 1.5; }
+  header.top { background: var(--ink); color: #fff; padding: 20px 28px; border-bottom: 6px solid var(--lime); }
+  header.top h1 { margin: 0 0 4px; font-size: 24px; }
+  header.top p { margin: 0; color: #C9CED8; font-size: 14px; }
+  header.top kbd { background: #2E3442; color: var(--lime); border-radius: 3px; padding: 1px 6px; font-size: 12px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  .prep { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 18px 22px; margin-bottom: 28px; }
+  .prep h2 { margin: 0 0 8px; font-size: 18px; }
+  .prep li { margin: 4px 0; }
+
+  section.slide { margin-bottom: 34px; }
+  .meta { display: flex; gap: 10px; align-items: baseline; font-size: 13px; color: var(--grey); margin-bottom: 6px; }
+  .meta .num { background: var(--ink); color: var(--lime); font-weight: 700; padding: 1px 8px; border-radius: 3px; }
+
+  /* A slide: 16:9, with sizes in cqi so everything scales with the slide's width. */
+  .stage { background: #fff; border: 1px solid var(--border); border-radius: 6px; aspect-ratio: 16 / 9;
+           padding: 3.6% 4.5%; display: flex; flex-direction: column; justify-content: flex-start;
+           overflow: hidden; container-type: inline-size; }
+  .stage.center { justify-content: center; }
+  .stage h2 { font-size: 3.4cqi; margin: 0 0 0.6cqi; line-height: 1.15; }
+  .stage .lede { font-size: 1.7cqi; color: var(--grey); margin: 0 0 2cqi; }
+  .stage p, .stage li, .stage td, .stage th { font-size: 1.75cqi; }
+  .stage ul { margin: 0; padding-left: 1.2em; }
+  .stage li { margin: 0.5cqi 0; }
+  .stage .big { font-size: 2.3cqi; font-weight: 600; }
+  .stage .sub { color: var(--grey); }
+  .stage code { font-family: Consolas, "Cascadia Mono", monospace; background: var(--soft); padding: 0 0.35cqi; border-radius: 3px; font-size: 0.92em; }
+  .stage table { border-collapse: collapse; width: 100%; }
+  .stage th { background: var(--lime); text-align: left; padding: 0.7cqi 1cqi; font-weight: 600; }
+  .stage td { border-bottom: 1px solid var(--border); padding: 0.7cqi 1cqi; vertical-align: top; }
+  .stage.dense td, .stage.dense th { font-size: 1.5cqi; padding: 0.55cqi 0.8cqi; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2cqi; align-items: start; }
+  .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.6cqi; }
+  .card { background: var(--card); border-radius: 4px; padding: 1.4cqi 1.8cqi; }
+  .card b { display: block; font-size: 1.9cqi; margin-bottom: 0.4cqi; }
+  .card p { margin: 0 0 0.6cqi; color: var(--grey); }
+  .card p:last-child { margin-bottom: 0; }
+  .label { font-size: 1.25cqi; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--grey); margin: 0 0 0.6cqi; }
+  .pill { display: inline-block; border-radius: 99px; padding: 0 1cqi; font-weight: 600; font-size: 0.92em; }
+  .green { background: #E4F2DA; color: var(--green); } .red { background: #FBE3E7; color: var(--red); }
+  .amber { background: #FFF1D6; color: var(--amber); }
+  .note-band { background: var(--lime-soft); border-radius: 4px; padding: 1cqi 1.6cqi; margin-top: 1.6cqi; font-size: 1.6cqi; }
+
+  /* Code panels: a GitHub-style diff, and plain test code. */
+  .code { font-family: Consolas, "Cascadia Mono", monospace; border: 1px solid #D0D7DE; border-radius: 6px; overflow: hidden; font-size: 1.32cqi; line-height: 1.5; }
+  .code .file { background: #F6F8FA; border-bottom: 1px solid #D0D7DE; padding: 0.55cqi 1cqi; font-weight: 600; color: var(--ink); font-family: "Segoe UI", system-ui, sans-serif; font-size: 1.3cqi; }
+  .code .file span { font-weight: 400; color: var(--grey); }
+  .code .ln { display: grid; grid-template-columns: 3.2cqi 1.8cqi 1fr; white-space: pre; }
+  .code .ln i { font-style: normal; color: #8C959F; text-align: right; padding-right: 0.8cqi; user-select: none; }
+  .code .ln s { text-decoration: none; text-align: center; color: #8C959F; }
+  .code .del { background: #FFEBE9; } .code .del s { color: #CF222E; } .code .del em { background: #FFC1BA; font-style: normal; }
+  .code .add { background: #E6FFEC; } .code .add s { color: #1A7F37; } .code .add em { background: #ABF2BC; font-style: normal; }
+  .code .cm { color: #6E7781; } .code .kw { color: #CF222E; } .code .st { color: #0A3069; }
+  .code.test .ln { grid-template-columns: 3.2cqi 1fr; }
+
+  /* Diagram: which test reaches which layer. */
+  .layers { display: grid; grid-template-columns: 1fr 0.75fr 1.15fr; row-gap: 0.8cqi; align-items: stretch; }
+  .layers .hdr { background: var(--lime); font-size: 1.2cqi; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; text-align: center; padding: 0.6cqi; }
+  .layers .tcard { background: var(--card); border-radius: 3px; padding: 0.75cqi 1.3cqi; }
+  .layers .tcard b, .layers .lcard b { display: block; font-size: 1.6cqi; }
+  .layers .tcard span, .layers .lcard span { font-size: 1.3cqi; color: var(--grey); }
+  .layers .lcard { border: 1px solid #D5D9E0; border-radius: 3px; padding: 0.75cqi 1.3cqi; background: #fff; }
+  .arrow { position: relative; display: flex; align-items: center; padding: 0 0.8cqi; }
+  .arrow::before { content: ""; flex: 1; border-top: 2px solid #9AA3B2; }
+  .arrow.dark::before { border-top-color: var(--ink); }
+  .arrow::after { content: "▶"; font-size: 1.3cqi; color: #9AA3B2; margin-left: -0.3cqi; }
+  .arrow.dark::after { color: var(--ink); }
+  .arrow em { position: absolute; top: 0.1cqi; left: 0; right: 0; text-align: center; font-size: 1.2cqi; color: var(--grey); }
+  .legend { font-size: 1.3cqi; color: var(--grey); margin-top: 1.2cqi; text-align: center; }
+
+  /* Diagram: where tests run, from laptop to Snowflake. */
+  .flow { display: grid; grid-template-columns: 1fr 1.25fr 1.25fr 1.25fr 1.25fr; gap: 0.7cqi; }
+  .flow .stagehdr { background: #E1E3E8; text-align: center; font-size: 1.2cqi; font-weight: 700; letter-spacing: 0.05em; padding: 0.7cqi; }
+  .flow .lane { background: var(--card); padding: 1cqi 1.2cqi; }
+  .flow .lane b { display: block; font-size: 1.6cqi; } .flow .lane span { font-size: 1.25cqi; color: var(--grey); }
+  .flow .box { background: #fff; border: 1px solid #D5D9E0; padding: 0.9cqi 1.1cqi; font-size: 1.25cqi; color: var(--grey); }
+  .flow .box b { display: block; color: var(--ink); font-size: 1.4cqi; margin-bottom: 0.2cqi; }
+  .flow .empty { background: var(--card); }
+  .flow .done { border-left: 4px solid var(--green); }
+  .flow .tobuild { border: 1px dashed #8C95A3; }
+
+  .notes { background: #fff; border: 1px solid var(--border); border-left: 6px solid var(--ink); border-radius: 6px;
+           padding: 14px 20px; margin-top: 10px; font-size: 15px; }
+  .notes h4 { margin: 8px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--grey); }
+  .notes p { margin: 4px 0; }
+  .notes ol, .notes ul { margin: 4px 0; padding-left: 22px; }
+  .notes code { font-family: Consolas, monospace; background: var(--soft); padding: 0 4px; border-radius: 3px; font-size: 13.5px; }
+  .do { background: #FCFEE8; border: 1px dashed #C8D45A; border-radius: 4px; padding: 8px 12px; margin-top: 8px; }
+  .do h4 { color: var(--ink); margin-top: 0; }
+
+  /* Present mode: one slide at a time, full screen. */
+  body.present { background: #0F1218; }
+  body.present header.top, body.present .prep, body.present .meta { display: none; }
+  body.present main { max-width: none; padding: 0; }
+  body.present section.slide { display: none; margin: 0; height: 100vh; padding: 2vh 3vw; flex-direction: column; justify-content: center; }
+  body.present section.slide.current { display: flex; }
+  body.present .stage { width: min(94vw, 160vh); margin: 0 auto; border-radius: 4px; }
+  body.present .notes { display: none; width: min(94vw, 160vh); margin: 1.5vh auto 0; max-height: 30vh; overflow: auto; font-size: 14px; }
+  body.present.with-notes .stage { width: min(94vw, 112vh); }
+  body.present.with-notes .notes { display: block; }
+  .hud { display: none; position: fixed; right: 14px; bottom: 10px; color: #9AA3B2; font-size: 12px; }
+  body.present .hud { display: block; }
+  @media print { body { background: #fff; } section.slide { break-inside: avoid; } .hud { display: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Testing Streamlit in Snowflake apps</h1>
+  <p>About 30 minutes. Script view below. Press <kbd>P</kbd> to present, <kbd>←</kbd> <kbd>→</kbd> to move, <kbd>N</kbd> for speaker notes, <kbd>Esc</kbd> to leave. Double-click a slide to present from it.</p>
+</header>
+
+<main>
+<div class="prep">
+  <h2>Before the talk (10 minutes, once)</h2>
+  <ol>
+    <li><b>Terminal 1, the app.</b> From the repo root: <code>cd app</code> then <code>uv run streamlit run streamlit_app.py</code>. This uses the built-in fictional data with a fixed clock, so the numbers match this script (66 runs in the last 7 days, 5 open failures). Leave it on <code>http://localhost:8501</code>.</li>
+    <li><b>Terminal 2, demos.</b> At the repo root on <code>main</code>, with a clean working tree (<code>git status</code> shows nothing). Run <code>uv run pytest</code> once (about 40 seconds) so the first demo starts quickly.</li>
+    <li><b>VS Code tabs, in this order:</b> <code>app/pipeline_monitor/domain/rules.py</code>, <code>tests/unit/test_rules.py</code>, <code>app/views/runs.py</code>, <code>tests/apptest/test_runs_page.py</code>, <code>tests/e2e/test_overview.py</code>, <code>tests/e2e/test_journey.py</code>.</li>
+    <li><b>Browser tabs:</b> the app; GitHub pull requests <b>#3</b> and <b>#4</b>; the repo's <b>Actions</b> tab.</li>
+    <li><b>Undo every live break</b> with <code>git checkout -- &lt;file&gt;</code>. It throws away uncommitted edits to that file, so only use it on the file you just broke.</li>
+    <li>Zoom VS Code and the terminal to about 150% so the back row can read them.</li>
+  </ol>
+</div>
+
+<!-- 1 ============================================================ -->
+<section class="slide" data-min="0.5">
+  <div class="meta"><span class="num">1</span><span>Title</span><span class="clock"></span></div>
+  <div class="stage center">
+    <p class="label">Pipeline Run Monitor: a worked example</p>
+    <h2 style="font-size:4.6cqi">Testing Streamlit in Snowflake apps</h2>
+    <p class="big sub">Unit tests, Streamlit AppTest and Playwright</p>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"This session covers how we test Streamlit in Snowflake apps without deploying them to check every change. We'll use a small sample app with fictional data, look at each kind of test, break the app on purpose a few times, and see which test catches each break. Everything shown is in the repo."</p>
+  </div>
+</section>
+
+<!-- 2 ============================================================ -->
+<section class="slide" data-min="1.5">
+  <div class="meta"><span class="num">2</span><span>Why test</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Why Streamlit apps need tests</h2>
+    <p class="lede">The way Streamlit works makes some bugs easy to miss.</p>
+    <div class="cols">
+      <div class="card"><b>The whole script reruns on every click</b><p>Code behind one button only runs when someone presses that button. A mistake there stays hidden until then.</p></div>
+      <div class="card"><b>Users see errors as a red traceback</b><p>On Snowflake, a broken path shows the user a stack trace instead of the page.</p></div>
+      <div class="card"><b>Checking by hand is slow</b><p>Deploying and clicking through every path after every change rarely happens in practice.</p></div>
+      <div class="card"><b>Tests repeat the checks for us</b><p>The same checks, in seconds, on every change, and they record how the app should behave.</p></div>
+    </div>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"Streamlit reruns the whole script whenever something changes. That keeps apps simple, but it also means the code behind a button only runs when someone presses it, so a mistake there stays hidden. Most of us check changes by deploying and clicking around, which works once but isn't repeated for every path after every change. Automated tests repeat those checks in seconds and also document what the app is supposed to do."</p>
+  </div>
+</section>
+
+<!-- 3 ============================================================ -->
+<section class="slide" data-min="3">
+  <div class="meta"><span class="num">3</span><span>The sample app</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>The sample app: Pipeline Run Monitor</h2>
+    <p class="lede">Runs of five made-up data pipeline jobs. Fictional data only.</p>
+    <div class="cols">
+      <div>
+        <p class="label">Two pages</p>
+        <ul>
+          <li><b>Overview:</b> health cards, runs per day, failures that need attention, a jobs table</li>
+          <li><b>Runs:</b> filter, download CSV, acknowledge a failure with a note, queue a rerun</li>
+        </ul>
+        <p class="label" style="margin-top:2cqi">What we will break later</p>
+        <ul>
+          <li>How old a failure looks: "today" or "1 day ago"</li>
+          <li>The job filter on Runs</li>
+          <li>The Rerun button</li>
+        </ul>
+      </div>
+      <div class="card">
+        <b>Same code, two homes</b>
+        <p>On Snowflake it reads and writes a real table. On a laptop and in tests it uses built-in data and a fixed clock, so the numbers are the same every time.</p>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"This is the app we'll test: a monitor for five fictional pipelines. The Overview shows how things are going; the Runs page is where someone acts on a failure."</p>
+    <div class="do">
+      <h4>Switch to: browser, <code>http://localhost:8501</code></h4>
+      <ol>
+        <li>Overview: the four cards (each compared with the previous 7 days), the runs-per-day chart (red is failures) and Needs attention.</li>
+        <li>Click <b>Review</b> on the first failure. Runs opens with that failure already chosen.</li>
+        <li>Type a short note, click <b>Acknowledge</b>: a green message, and the failure leaves the list.</li>
+        <li>Back on Overview, click a row in the <b>Jobs</b> table: Runs opens filtered to that job. Click <b>Clear filters</b>.</li>
+      </ol>
+    </div>
+    <p>"Each of these actions is covered by a test. Later we'll break three of them and see which test notices."</p>
+  </div>
+</section>
+
+<!-- 4 ============================================================ -->
+<section class="slide" data-min="2">
+  <div class="meta"><span class="num">4</span><span>Types of tests</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Types of tests in a Streamlit in Snowflake app</h2>
+    <p class="lede">Each test type aims at a different layer of the app.</p>
+    <div class="layers">
+      <div class="hdr">Test, run with pytest</div><div></div><div class="hdr">App layer under test</div>
+
+      <div class="tcard"><b>Playwright · 10 tests</b><span>Opens the app in a real browser. Local server today.</span></div>
+      <div class="arrow"><em>drives a browser</em></div>
+      <div class="lcard"><b>User interface</b><span>What the user sees and clicks</span></div>
+
+      <div class="tcard"><b>AppTest · 19 tests</b><span>Runs the Streamlit pages without a browser</span></div>
+      <div class="arrow"><em>runs the page code</em></div>
+      <div class="lcard"><b>Pages and widgets</b><span>Streamlit pages and session state</span></div>
+
+      <div class="tcard"><b>Unit · 68 tests</b><span>Calls the rules and services directly</span></div>
+      <div class="arrow"><em>calls functions</em></div>
+      <div class="lcard"><b>Services and rules</b><span>Business logic, plain Python</span></div>
+
+      <div class="tcard"><b>Integration · 8 tests</b><span>Smoke test against the Snowflake sandbox. Opt-in; runs on <code>main</code> in CI.</span></div>
+      <div class="arrow dark"><em>connects to Snowflake</em></div>
+      <div class="lcard"><b>Data access, table, roles and grants</b><span>SQL through the Snowpark session</span></div>
+    </div>
+    <p class="legend">Grey arrows run the app's code on the test machine, with built-in data. The dark arrow reaches Snowflake. Not built yet: Playwright against the deployed app (needs a test sign-in).</p>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"There are four kinds of test here, one per layer of the app. Unit tests call the business rules directly. AppTest runs a Streamlit page without a browser. Playwright drives a real browser against the app. Those three use built-in data and never touch Snowflake, so they're fast and need no credentials. The fourth, the integration smoke test, is the only one that connects to Snowflake: it checks the sandbox has the tables, columns and grants the app needs."</p>
+    <p>"The counts show the usual shape: many fast unit tests, fewer page tests, a handful of browser tests. The first three run in about 40 seconds together."</p>
+  </div>
+</section>
+
+<!-- 5 ============================================================ -->
+<section class="slide" data-min="2">
+  <div class="meta"><span class="num">5</span><span>Built to be tested</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>The app is structured so it can be tested</h2>
+    <p class="lede">Calls go one way, and storage sits behind one interface.</p>
+    <div class="cols">
+      <div class="code test">
+        <div class="file">app/ <span>folder layout</span></div>
+        <div class="ln"><i></i><span>views/          <span class="cm"># pages: only st.* calls</span></span></div>
+        <div class="ln"><i></i><span>   ↓</span></div>
+        <div class="ln"><i></i><span>services/       <span class="cm"># actions: acknowledge, rerun</span></span></div>
+        <div class="ln"><i></i><span>   ↓</span></div>
+        <div class="ln"><i></i><span>domain/rules.py <span class="cm"># plain Python rules</span></span></div>
+        <div class="ln"><i></i><span>repositories/   <span class="cm"># the only code that</span></span></div>
+        <div class="ln"><i></i><span>                <span class="cm"># touches storage</span></span></div>
+        <div class="ln"><i></i><span>  memory.py     <span class="cm"># tests and laptop</span></span></div>
+        <div class="ln"><i></i><span>  snowflake.py  <span class="cm"># deployed app</span></span></div>
+      </div>
+      <div>
+        <ul>
+          <li><b>Logic in plain functions.</b> A unit test can call a rule without Streamlit.</li>
+          <li><b>A <code>key=</code> on every widget.</b> Tests find widgets by key.</li>
+          <li><b>Fixed data and a fixed clock.</b> Tests can expect exact numbers, every day.</li>
+          <li><b>Two storage versions, one interface.</b> Tests use memory; the deployed app uses Snowflake.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"Testing only works well if the logic isn't buried inside button handlers. In this app, pages only draw things, rules live in plain Python, and storage sits behind one interface with an in-memory version and a Snowflake version. That's why none of the main tests need Snowflake, and why they always see the same 276 runs."</p>
+    <div class="do">
+      <h4>Switch to: VS Code explorer</h4>
+      <p>Expand <code>app/views</code>, <code>app/pipeline_monitor/domain</code> and <code>repositories</code>, then <code>tests/unit</code>, <code>tests/apptest</code>, <code>tests/e2e</code>. A few seconds; just the shape.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 ============================ UNIT ============================ -->
+<section class="slide" data-min="1">
+  <div class="meta"><span class="num">6</span><span>Unit tests</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Unit tests: is the rule right?</h2>
+    <p class="lede">Call one function with a small, made-up input and check the answer.</p>
+    <div class="cols">
+      <ul>
+        <li>No Streamlit, no browser, no database.</li>
+        <li>Milliseconds each, so they run on every save.</li>
+        <li>A failure names the exact rule that broke.</li>
+      </ul>
+      <div class="card">
+        <b>The rule we will test</b>
+        <p>A failure's age counts calendar days. Seen at 09:00 on 15 Jan, a failure from 23:59 on 14 Jan happened yesterday, so the page says "1 day ago", not "today".</p>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"A unit test gives a function an input we made up and checks the answer. The rule here is how old a failure is. The Needs attention list says "today", "1 day ago" and so on. A failure at 23:59 last night, seen at 9 the next morning, is only nine hours old, but it happened yesterday, so it should say "1 day ago"."</p>
+  </div>
+</section>
+
+<!-- 7 ============================================================ -->
+<section class="slide" data-min="3">
+  <div class="meta"><span class="num">7</span><span>Demo: unit test</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Demo: count age in hours instead of calendar days</h2>
+    <div class="cols" style="margin-top:1.2cqi">
+      <div>
+        <p class="label">The change</p>
+        <div class="code">
+          <div class="file">app/pipeline_monitor/domain/rules.py</div>
+          <div class="ln"><i>143</i><s></s><span><span class="kw">def</span> days_open(run, now):</span></div>
+          <div class="ln"><i>144</i><s></s><span class="cm">    """Whole calendar days since the run started."""</span></div>
+          <div class="ln del"><i>145</i><s>-</s><span>    <span class="kw">return</span> (<em>now.date()</em> - <em>run.started_at.date()</em>).days</span></div>
+          <div class="ln add"><i>145</i><s>+</s><span>    <span class="kw">return</span> (<em>now</em> - <em>run.started_at</em>).days</span></div>
+        </div>
+        <p style="margin-top:1.2cqi">Now it counts full 24-hour periods. 23:59 last night is only 9 hours before 09:00, so it shows "today".</p>
+        <p style="margin-top:1cqi"><span class="pill red">1 failed</span> <span class="pill green">2 passed</span>, in under a second:</p>
+        <p><code>[yesterday-23:59] assert 0 == 1</code></p>
+      </div>
+      <div>
+        <p class="label">The test that catches it</p>
+        <div class="code test">
+          <div class="file">tests/unit/test_rules.py</div>
+          <div class="ln"><i>230</i><span>@pytest.mark.parametrize(</span></div>
+          <div class="ln"><i>231</i><span>    <span class="st">"started, expected"</span>,</span></div>
+          <div class="ln"><i>232</i><span>    [</span></div>
+          <div class="ln"><i>233</i><span>        (datetime(2026, 1, 15, 0, 5), 0),</span></div>
+          <div class="ln"><i>234</i><span>        (datetime(2026, 1, 14, 23, 59), 1),</span></div>
+          <div class="ln"><i>235</i><span>        (datetime(2026, 1, 5, 9, 0), 10),</span></div>
+          <div class="ln"><i>236</i><span>    ],</span></div>
+          <div class="ln"><i>238</i><span>    ids=[<span class="st">"earlier-today"</span>, <span class="st">"yesterday-23:59"</span>,</span></div>
+          <div class="ln"><i></i><span>         <span class="st">"ten-days-ago"</span>],</span></div>
+          <div class="ln"><i>239</i><span>)</span></div>
+          <div class="ln"><i>240</i><span><span class="kw">def</span> test_counts_calendar_days(self, started, expected):</span></div>
+          <div class="ln"><i>241</i><span>    run = make_run(started_at=started)</span></div>
+          <div class="ln"><i>242</i><span>    <span class="kw">assert</span> rules.days_open(run, datetime(2026, 1, 15, 9, 0))</span></div>
+          <div class="ln"><i></i><span>        == expected</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div class="do">
+      <h4>Switch to: VS Code, <code>tests/unit/test_rules.py</code>, class <code>TestDaysOpen</code></h4>
+      <p>Point at the three cases: earlier today (0), yesterday at 23:59 (1), ten days ago (10), all seen at 09:00 on 15 Jan.</p>
+      <h4>Terminal 2</h4>
+      <p><code>uv run pytest tests/unit/test_rules.py::TestDaysOpen -v</code> → 3 passed.</p>
+      <h4>Break it: <code>app/pipeline_monitor/domain/rules.py</code>, function <code>days_open</code></h4>
+      <p>Change the return line to <code>return (now - run.started_at).days</code>. Save, rerun the same command → <code>[yesterday-23:59] FAILED</code> with <code>assert 0 == 1</code>; the other two still pass.</p>
+      <h4>Optional: nothing else notices</h4>
+      <p><code>uv run pytest tests/unit tests/apptest -q</code> → 1 failed, 86 passed. No page test checks these labels.</p>
+      <h4>Or show it on GitHub: pull request #2</h4>
+      <p>The same one-line change. Checks: only <b>Unit tests</b> failed; Lint, AppTest and Playwright passed.</p>
+      <h4>Undo</h4>
+      <p><code>git checkout -- app/pipeline_monitor/domain/rules.py</code></p>
+    </div>
+    <h4>Say</h4>
+    <p>"The change on the left counts full 24-hour periods instead of calendar days. The test on the right is one test with three cases, written as a small table. Two still pass. The case for 23:59 last night fails: it expected 1 day and got 0."</p>
+    <p>"Notice what doesn't fail: no page test and no browser test. They show the label, but none of them checks it. Only the unit test knows the rule, and it tells us exactly which case broke, in under a second."</p>
+  </div>
+</section>
+
+<!-- 8 ============================ APPTEST ============================ -->
+<section class="slide" data-min="1.5">
+  <div class="meta"><span class="num">8</span><span>AppTest</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>AppTest: is the page wired to the rules?</h2>
+    <p class="lede">Runs the real page script inside the test, with no browser.</p>
+    <div class="cols">
+      <ul>
+        <li>Finds widgets by their <code>key</code>.</li>
+        <li><code>set_value(...)</code> changes a widget, then <code>.run()</code> reruns the page, as a click would.</li>
+        <li>Reads what the page produced: tables, metrics, messages, buttons.</li>
+        <li>About a second per test.</li>
+      </ul>
+      <div class="code test">
+        <div class="file">tests/apptest/test_runs_page.py</div>
+        <div class="ln"><i>58</i><span>runs_page.multiselect(key=<span class="st">"filter_jobs"</span>)</span></div>
+        <div class="ln"><i></i><span>    .set_value([<span class="st">"export_inventory"</span>]).run()</span></div>
+        <div class="ln"><i>59</i><span>runs_page.multiselect(key=<span class="st">"filter_statuses"</span>)</span></div>
+        <div class="ln"><i></i><span>    .set_value([FAILED]).run()</span></div>
+        <div class="ln"><i></i><span> </span></div>
+        <div class="ln"><i>62</i><span>shown = table(runs_page)</span></div>
+        <div class="ln"><i>63</i><span><span class="kw">assert</span> set(shown[<span class="st">"job_name"</span>]) == {<span class="st">"export_inventory"</span>}</span></div>
+        <div class="ln"><i>64</i><span><span class="kw">assert</span> set(shown[<span class="st">"status"</span>]) == {FAILED}</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"AppTest comes with Streamlit. It runs the page the way Streamlit would, but inside the test, so it's quick and needs no browser. We find a widget by its key, give it a value, and call <code>.run()</code>, which is the rerun a real click causes. Then we check what the page shows. This test picks a job and a status and checks the table only has that job's failures."</p>
+  </div>
+</section>
+
+<!-- 9 ============================================================ -->
+<section class="slide" data-min="3">
+  <div class="meta"><span class="num">9</span><span>Demo: AppTest</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Demo: the rule is fine, the page is not</h2>
+    <div class="code" style="margin-top:1.2cqi">
+      <div class="file">app/views/runs.py</div>
+      <div class="ln"><i>95</i><s></s><span><span class="cm">    # The same frame feeds the table and the CSV download.</span></span></div>
+      <div class="ln del"><i>96</i><s>-</s><span>    shown = runs_frame(rules.filter_runs(all_runs, <em>jobs</em>, statuses))</span></div>
+      <div class="ln add"><i>96</i><s>+</s><span>    shown = runs_frame(rules.filter_runs(all_runs, <em>[]</em>, statuses))</span></div>
+    </div>
+    <div class="cols" style="margin-top:1.4cqi">
+      <div class="code test">
+        <div class="file">Unit: tests/unit/test_rules.py <span class="pill green" style="margin-left:0.6cqi">green</span></div>
+        <div class="ln"><i>72</i><span><span class="kw">def</span> test_job_and_status_combine(self):</span></div>
+        <div class="ln"><i>73</i><span>    result = rules.filter_runs(</span></div>
+        <div class="ln"><i></i><span>        self.runs, [<span class="st">"ingest_orders"</span>], [FAILED])</span></div>
+        <div class="ln"><i>74</i><span>    <span class="kw">assert</span> [r.run_id <span class="kw">for</span> r <span class="kw">in</span> result] == [<span class="st">"b"</span>]</span></div>
+        <div class="ln"><i></i><span class="cm">    # calls the rule directly: never sees runs.py</span></div>
+      </div>
+      <div class="code test">
+        <div class="file">AppTest: tests/apptest/test_runs_page.py <span class="pill red" style="margin-left:0.6cqi">red</span></div>
+        <div class="ln"><i>58</i><span>...multiselect(key=<span class="st">"filter_jobs"</span>)</span></div>
+        <div class="ln"><i></i><span>    .set_value([<span class="st">"export_inventory"</span>]).run()</span></div>
+        <div class="ln"><i>63</i><span><span class="kw">assert</span> set(shown[<span class="st">"job_name"</span>])</span></div>
+        <div class="ln"><i></i><span>    == {<span class="st">"export_inventory"</span>}</span></div>
+        <div class="ln"><i></i><span class="cm">    # Extra items: 'ingest_orders', ...</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div class="do">
+      <h4>Switch to: VS Code, <code>app/views/runs.py</code></h4>
+      <p>Find <code>shown = runs_frame(rules.filter_runs(all_runs, jobs, statuses))</code>. Change <code>jobs</code> to <code>[]</code>. Save.</p>
+      <h4>Terminal 2</h4>
+      <p><code>uv run pytest tests/unit/test_rules.py::TestFilterRuns tests/apptest/test_runs_page.py::test_job_and_status_filters_combine -v</code></p>
+      <p>Unit green, AppTest red ("Extra items in the left set: 'ingest_orders' ...").</p>
+      <h4>Undo</h4>
+      <p><code>git checkout -- app/views/runs.py</code></p>
+      <h4>Then: GitHub, pull request #3 "Demo: AppTest failure (job filter ignored)"</h4>
+      <p>Files changed shows the same one-line change. Checks: <b>AppTest</b> failed, and <b>Playwright</b> also failed, because the job drill-down uses the same filter. <b>Unit tests</b> and Lint passed. Open the AppTest check and show the same assertion in the log.</p>
+    </div>
+    <h4>Say</h4>
+    <p>"The top shows the change: the page stops passing the chosen job to the filter. The rule itself is untouched, so the unit test on the left still passes; it calls the rule directly and never looks at the page. The AppTest on the right drives the page, picks a job, and finds other jobs in the table, so it fails."</p>
+    <p>"Pull request #3 contains exactly this change, and GitHub marked it red before anyone reviewed it. The browser test for the job drill-down fails too, since it relies on the same filter, but it takes ten times longer to tell us, and it can't say which part broke."</p>
+  </div>
+</section>
+
+<!-- 10 ============================ PLAYWRIGHT ============================ -->
+<section class="slide" data-min="1.5">
+  <div class="meta"><span class="num">10</span><span>Playwright</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Playwright: can a real user do it?</h2>
+    <p class="lede">Starts the app and drives a real Chrome: clicks, typing, downloads.</p>
+    <div class="cols">
+      <div class="card">
+        <b>AppTest looks from inside</b>
+        <p>It runs the page's Python inside the test, so it can read widget values, session state and a table's data directly. It never draws the page, so it can't tell if something is hidden or broken on screen.</p>
+      </div>
+      <div class="card">
+        <b>Playwright looks from outside</b>
+        <p>It only knows what the browser shows, like a user. It can't read the app's state, but it sees layout, CSS, visibility, downloads and navigation. It could test any website, even one we have no code for.</p>
+      </div>
+    </div>
+    <div class="note-band">Playwright finds things the way a user does, such as "the button named Rerun". If a user can't see a button, the test can't press it.</div>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"The main difference between AppTest and Playwright is where they look from. AppTest runs our page code inside the test, so it can read values directly: the widgets, the session, the table's data. But it never draws anything. Playwright sits outside, in a real browser. It can only see what's on screen, like a user would, which also means it could test any website, even one we don't have the code for. In exchange it sees things AppTest can't: CSS, whether something is visible, downloads, moving between pages."</p>
+    <p>"It's the slowest kind of test, so we keep it for things that need a browser."</p>
+  </div>
+</section>
+
+<!-- 11 ============================================================ -->
+<section class="slide" data-min="2">
+  <div class="meta"><span class="num">11</span><span>Demo: watch Playwright</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Demo: watch a browser test click a table row</h2>
+    <div class="cols" style="margin-top:1.2cqi">
+      <div class="code test">
+        <div class="file">tests/e2e/test_overview.py</div>
+        <div class="ln"><i></i><span><span class="kw">def</span> test_clicking_a_job_opens_its_runs(page):</span></div>
+        <div class="ln"><i></i><span>    page.goto(<span class="st">"/"</span>)</span></div>
+        <div class="ln"><i></i><span>    table = page.get_by_test_id(<span class="st">"stDataFrame"</span>)</span></div>
+        <div class="ln"><i></i><span class="cm">    # The table is drawn as a picture: no rows</span></div>
+        <div class="ln"><i></i><span class="cm">    # to find, so click a position.</span></div>
+        <div class="ln"><i></i><span>    table.scroll_into_view_if_needed()</span></div>
+        <div class="ln"><i></i><span>    box = table.bounding_box()</span></div>
+        <div class="ln"><i></i><span>    page.mouse.click(box[<span class="st">"x"</span>] + 60,</span></div>
+        <div class="ln"><i></i><span>                     box[<span class="st">"y"</span>] + ROW_HEIGHT * 1.5)</span></div>
+        <div class="ln"><i></i><span> </span></div>
+        <div class="ln"><i></i><span>    expect(page).to_have_url(re.compile(<span class="st">r"/runs$"</span>))</span></div>
+        <div class="ln"><i></i><span>    expect(page.get_by_text(<span class="st">"56 of 276 runs"</span>)).to_be_visible()</span></div>
+      </div>
+      <div>
+        <ul>
+          <li>Opens the Overview, scrolls to the Jobs table and clicks the first job.</li>
+          <li>Checks the Runs page opened, filtered to that job.</li>
+          <li><b>AppTest can't do this:</b> it has no way to click a table row.</li>
+          <li><b>Playwright's limit:</b> it can't read the table either, so the row values are checked in AppTest.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div class="do">
+      <h4>Terminal 2</h4>
+      <p><code>uv run pytest tests/e2e/test_overview.py::test_clicking_a_job_opens_its_runs --headed --slowmo 1000</code></p>
+      <p>A Chrome window opens. Let the room watch it scroll, click the first job and land on Runs filtered to it.</p>
+    </div>
+    <h4>Say</h4>
+    <p>"<code>--headed</code> shows the browser and <code>--slowmo</code> slows each step down. It clicks the first job and checks we land on Runs showing only that job's 56 runs."</p>
+    <p>"This shows a limit on each side. AppTest can't click a table row at all. And Playwright can't read the table, because Streamlit draws it as an image, so the test clicks a position. The values in the table are checked by AppTest, which reads the data before it's drawn."</p>
+  </div>
+</section>
+
+<!-- 12 ============================================================ -->
+<section class="slide" data-min="3">
+  <div class="meta"><span class="num">12</span><span>Demo: only a browser sees it</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Demo: the Rerun button exists, but nobody can see it</h2>
+    <div class="code" style="margin-top:1cqi">
+      <div class="file">app/views/runs.py <span>· pull request #4</span></div>
+      <div class="ln add"><i>162</i><s>+</s><span><span class="cm"># Tidy the action buttons (stray rule: also hides the Rerun button).</span></span></div>
+      <div class="ln add"><i>163</i><s>+</s><span>st.markdown(<em><span class="st">"&lt;style&gt;.st-key-rerun_button { display: none; }&lt;/style&gt;"</span></em>, unsafe_allow_html=True)</span></div>
+    </div>
+    <div class="cols" style="margin-top:1.2cqi">
+      <div class="code test">
+        <div class="file">AppTest: test_runs_page.py <span class="pill green" style="margin-left:0.6cqi">green</span></div>
+        <div class="ln"><i>116</i><span>runs_page.button(key=<span class="st">"rerun_button"</span>)</span></div>
+        <div class="ln"><i></i><span>    .click().run()</span></div>
+        <div class="ln"><i>119</i><span><span class="kw">assert</span> <span class="st">"as a rerun of"</span> <span class="kw">in</span> ...success[0].value</span></div>
+        <div class="ln"><i>122</i><span><span class="kw">assert</span> runs_page.button(key=<span class="st">"rerun_button"</span>).disabled</span></div>
+        <div class="ln"><i></i><span class="cm"># The button exists, so it can still "click" it</span></div>
+      </div>
+      <div class="code test">
+        <div class="file">Playwright: test_journey.py <span class="pill red" style="margin-left:0.6cqi">red</span></div>
+        <div class="ln"><i></i><span>rerun = page.get_by_role(<span class="st">"button"</span>, name=<span class="st">"Rerun"</span>)</span></div>
+        <div class="ln"><i></i><span>expect(rerun).to_be_visible()</span></div>
+        <div class="ln"><i></i><span>rerun.click()</span></div>
+        <div class="ln"><i></i><span>expect(rerun).to_be_disabled()</span></div>
+        <div class="ln"><i></i><span class="cm"># Locator expected to be disabled:</span></div>
+        <div class="ln"><i></i><span class="cm"># element(s) not found</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div class="do">
+      <h4>Switch to: GitHub, pull request #4 "Demo: Playwright failure (hidden Rerun button)"</h4>
+      <ol>
+        <li><b>Files changed:</b> the CSS lines added to <code>runs.py</code>, shown as a green diff.</li>
+        <li><b>Checks:</b> Lint, Unit tests and AppTest passed; Playwright failed.</li>
+        <li>Open the failed Playwright job: the log says the button named Rerun could not be found.</li>
+        <li>Scroll to the bottom of the run's summary page and download the <code>playwright-traces</code> artifact. It holds <code>test-failed-1.png</code>, a screenshot of the page when the test failed (no Rerun button), and <code>trace.zip</code>. Open the trace with <code>uv run playwright show-trace trace.zip</code> to step through each action with its screenshot.</li>
+      </ol>
+      <h4>Optional, live (about 1 minute)</h4>
+      <p>Paste the CSS line at the end of <code>app/views/runs.py</code>, then run <code>uv run pytest tests/apptest/test_runs_page.py::test_rerun_queues_a_run_and_disables_the_button</code> (green) and <code>uv run pytest tests/e2e/test_journey.py::test_rerun_then_download_shows_the_queued_run --headed</code> (red within about 15 seconds: "element(s) not found" for the Rerun button). Undo with <code>git checkout -- app/views/runs.py</code>.</p>
+    </div>
+    <h4>Say</h4>
+    <p>"Someone tidied the buttons with a line of CSS and accidentally hid Rerun. AppTest reads Streamlit's list of widgets, not the screen, so it still finds the button, presses it and passes. Playwright works with what's on screen. The button may flash up for an instant while the page redraws, but once the CSS applies it's gone, and the test fails because it can't find a Rerun button. Users would report this bug, and no test that only runs Python would catch it."</p>
+    <p>"The same Playwright test then downloads the CSV and checks its contents, which AppTest can't do. Another browser-only check, if there's time: the note box stops you typing a 501st character, which only <code>test_note_box_stops_at_the_limit</code> can see."</p>
+  </div>
+</section>
+
+<!-- 13 ============================ BOUNDARIES ============================ -->
+<section class="slide" data-min="2">
+  <div class="meta"><span class="num">13</span><span>Where each layer stops</span><span class="clock"></span></div>
+  <div class="stage dense">
+    <h2>Where each layer stops</h2>
+    <p class="lede">Use the cheapest test that can catch the bug.</p>
+    <table>
+      <tr><th></th><th>Looks at the app</th><th>Sees</th><th>Cannot see</th><th>Speed</th><th>Example today</th></tr>
+      <tr><td><b>Unit</b></td><td>Calls one function</td><td>Rules and actions</td><td>The page, widgets, wiring</td><td>Milliseconds</td><td>Age counted in hours, not days</td></tr>
+      <tr><td><b>AppTest</b></td><td>From inside, no browser</td><td>Widget values, session state, table data, messages</td><td>CSS, visibility, downloads, clicks on tables</td><td>About 1 s</td><td>Page ignores the job filter</td></tr>
+      <tr><td><b>Playwright</b></td><td>From outside, like a user</td><td>Layout, visibility, downloads, navigation</td><td>The app's state, values inside tables</td><td>Seconds</td><td>CSS hides the Rerun button</td></tr>
+      <tr><td><b>Integration</b></td><td>Connects to Snowflake</td><td>Tables, columns, grants, real SQL</td><td>The page and the browser</td><td>Seconds</td><td>A renamed column in the Snowflake SQL</td></tr>
+    </table>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"This table sums up the demos. Each layer has a blind spot, and the layer above covers it at a higher cost. For a new feature: a unit test for the rule, an AppTest for how the page behaves, and a Playwright test only when the browser matters, such as a download, navigation or something being visible. Anything that depends on Snowflake itself is for the integration test."</p>
+  </div>
+</section>
+
+<!-- 14 ============================================================ -->
+<section class="slide" data-min="1.5">
+  <div class="meta"><span class="num">14</span><span>Overlap</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Overlap: what does the browser test add?</h2>
+    <p class="lede">Every browser test also proves the page renders. The question is what else it checks that AppTest can't.</p>
+    <div class="cols3">
+      <div class="card">
+        <b><span class="pill green">keep</span> Acknowledge</b>
+        <p>Tested in AppTest and in the browser.</p>
+        <p>The browser test also proves a real text box sends what was typed: Streamlit only sends it on Ctrl+Enter or when the box loses focus.</p>
+      </div>
+      <div class="card">
+        <b><span class="pill amber">keep, thin</span> Status filter</b>
+        <p>Tested in AppTest and in the browser.</p>
+        <p>The browser test is the only one that opens a multiselect, picks an option and closes it. Keep that. The exact count it checks is already in AppTest.</p>
+      </div>
+      <div class="card">
+        <b><span class="pill red">drop</span> Overview numbers</b>
+        <p>Checked by two browser tests.</p>
+        <p><code>test_overview_shows_the_metrics</code> loads the same page and checks the same "66 runs" and "5 open failures" as the 14-day test. It adds nothing.</p>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"Any browser test also proves the page renders, so the useful question is what else it checks that AppTest can't."</p>
+    <p>"Acknowledge is tested in both, and the browser version earns its place: a real text box only sends its value on Ctrl+Enter or when you click away, and that causes real bugs."</p>
+    <p>"The status filter is tested in both too. The browser version is our only test that uses a multiselect the way a user does, so it's worth keeping. But it also checks the exact count, which AppTest already does faster. Keep the browser test focused on the interaction."</p>
+    <p>"The real waste is two browser tests checking the same Overview numbers on the same page. One of them adds nothing and only costs time."</p>
+  </div>
+</section>
+
+<!-- 15 ============================ CI ============================ -->
+<section class="slide" data-min="2">
+  <div class="meta"><span class="num">15</span><span>CI on GitHub</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>Every pull request runs the tests</h2>
+    <p class="lede">Four separate checks, one per layer. Each demo pull request breaks the app a different way.</p>
+    <table>
+      <tr><th>Pull request</th><th>Lint</th><th>Unit tests</th><th>AppTest</th><th>Playwright</th></tr>
+      <tr><td>#1 unused import</td><td><span class="pill red">red</span></td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td></tr>
+      <tr><td>#2 age counted in hours</td><td><span class="pill green">green</span></td><td><span class="pill red">red</span></td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td></tr>
+      <tr><td>#3 page ignores the job filter</td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td><td><span class="pill red">red</span></td><td><span class="pill red">red</span> (slower)</td></tr>
+      <tr><td>#4 CSS hides Rerun</td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td><td><span class="pill red">red</span></td></tr>
+    </table>
+    <p style="margin-top:1.4cqi">GitHub Actions is free on public repos. On <code>main</code>, a fourth check runs the Snowflake smoke test against the sandbox.</p>
+  </div>
+  <div class="notes">
+    <div class="do">
+      <h4>Switch to: GitHub, Pull requests list, then the Actions tab</h4>
+      <p>Show the red crosses on #1 to #4, each failing a different check. Then the latest run on <code>main</code>: all green, including <b>Snowflake smoke</b>.</p>
+    </div>
+    <h4>Say</h4>
+    <p>"GitHub runs all three layers on every pull request, so nobody has to remember. Each of these demo pull requests breaks the app in a different way, and a different check fails, the same pattern as the live demos. Number 3 fails two checks: the browser test catches the filter bug too, just more slowly. Reviewers see the red cross before they read any code."</p>
+  </div>
+</section>
+
+<!-- 16 ============================ HOW AND WHERE ============================ -->
+<section class="slide" data-min="2">
+  <div class="meta"><span class="num">16</span><span>How and where</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>How and where we build and test</h2>
+    <p class="lede">Fast tests run before deploy. A small set of real checks runs against Snowflake.</p>
+    <div class="flow">
+      <div></div>
+      <div class="stagehdr">1 DEVELOP</div><div class="stagehdr">2 VERIFY BEFORE MERGE</div>
+      <div class="stagehdr">3 DEPLOY</div><div class="stagehdr">4 VERIFY ON SNOWFLAKE</div>
+
+      <div class="lane"><b>Developer machine</b><span>VS Code, local app</span></div>
+      <div class="box done"><b>Code and tests together</b>Unit and AppTest on every change; Playwright before a pull request.</div>
+      <div class="empty"></div><div class="empty"></div><div class="empty"></div>
+
+      <div class="lane"><b>CI runner</b><span>GitHub Actions</span></div>
+      <div class="empty"></div>
+      <div class="box done"><b>Every pull request</b>Lint, unit, AppTest, Playwright on a local server. No secrets.</div>
+      <div class="box tobuild"><b>Deploy after merge</b>Today: run <code>03_deploy.sql</code> by hand. Needs an admin's Git integration first.</div>
+      <div class="box done"><b>Smoke test on <code>main</code></b>Checks the sandbox's tables, grants and a round trip. Playwright on the deployed app: still to build.</div>
+
+      <div class="lane"><b>Snowflake</b><span>Sandbox today</span></div>
+      <div class="empty"></div><div class="empty"></div>
+      <div class="box tobuild"><b>Deployed app</b>Streamlit in Snowflake, warehouse runtime.</div>
+      <div class="box done"><b>Sandbox data and grants</b>Throwaway schema for the round trip. Later: Dev, UAT, Prod, read-only checks in Prod.</div>
+    </div>
+    <p class="legend">Green edge: built and running. Dashed: still to build.</p>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"This is the whole path. While developing, unit tests and AppTest run on every change. Every pull request runs all three local layers on GitHub, with no secrets. After a merge to <code>main</code>, the Snowflake smoke test checks the sandbox has what the app needs."</p>
+    <p>"Two parts are still to build, shown dashed. Deploying is a manual script today and needs a one-time Git integration from an admin. And running Playwright against the deployed app needs a test sign-in for Snowflake. Later, with Dev, UAT and Prod, Prod would only get read-only checks."</p>
+    <div class="do"><h4>Optional: show <code>tests/integration/test_snowflake_smoke.py</code></h4><p>Scroll the test names only. Don't run it live; it needs credentials.</p></div>
+  </div>
+</section>
+
+<!-- 17 ============================================================ -->
+<section class="slide" data-min="1">
+  <div class="meta"><span class="num">17</span><span>Take-aways</span><span class="clock"></span></div>
+  <div class="stage">
+    <h2>To make your own app testable</h2>
+    <p class="lede">Six habits that do most of the work.</p>
+    <div class="cols3">
+      <div class="card"><b>Logic out of pages</b><p>Rules in plain functions. Pages only draw.</p></div>
+      <div class="card"><b>A key on every widget</b><p><code>key="filter_jobs"</code> lets every test find it.</p></div>
+      <div class="card"><b>Fixed data and clock</b><p>So a test can expect "66 runs" every day.</p></div>
+      <div class="card"><b>Storage behind one interface</b><p>Tests use memory; the app uses Snowflake.</p></div>
+      <div class="card"><b>Cheapest test first</b><p>Unit, then AppTest, then a browser only when needed.</p></div>
+      <div class="card"><b>Let CI run it</b><p>Every pull request, with no secrets for the main three.</p></div>
+    </div>
+  </div>
+  <div class="notes">
+    <h4>Say</h4>
+    <p>"For your own Streamlit apps, these six habits matter more than any single test. The repo has a testing guide with every command and the setup steps; the link is on the next slide."</p>
+  </div>
+</section>
+
+<!-- 18 ============================================================ -->
+<section class="slide" data-min="1.5">
+  <div class="meta"><span class="num">18</span><span>Questions</span><span class="clock"></span></div>
+  <div class="stage center">
+    <h2>Questions</h2>
+    <p class="big">github.com/UmeshMogatal/pipeline-run-monitor</p>
+    <ul>
+      <li>Start with <code>docs/GETTING_STARTED.md</code></li>
+      <li>Full guide: <code>docs/streamlit-testing-guide.html</code></li>
+      <li>Run everything: <code>uv run pytest</code></li>
+    </ul>
+  </div>
+  <div class="notes">
+    <h4>Likely questions</h4>
+    <ul>
+      <li><b>"How long did this take to set up?"</b> The structure matters more than the tests. Once logic is out of the pages, each test is a few lines.</li>
+      <li><b>"Can Playwright run against the app in Snowflake?"</b> Yes, with a stored Snowflake sign-in for a test user. That's the still-to-build part of slide 16.</li>
+      <li><b>"Why not use Playwright for everything?"</b> It's the slowest layer, and when it fails it can't say which rule broke. Use it for what only a browser can show.</li>
+      <li><b>"Does AppTest read our source code?"</b> No. It runs the page and reads its state while it runs. Playwright only sees the screen.</li>
+      <li><b>"Does coverage tell us we're done?"</b> No. It shows code no test reached. A test that asserts nothing still counts as covered.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<div class="hud"><span id="hud-pos"></span> · N notes · Esc exit</div>
+
+<script>
+  // Running clock: each slide shows when it starts and ends, from its data-min.
+  const slides = [...document.querySelectorAll("section.slide")];
+  let t = 0;
+  const fmt = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, "0")}`;
+  slides.forEach((s) => {
+    const d = parseFloat(s.dataset.min || "1");
+    s.querySelector(".clock").textContent = `${fmt(t)} to ${fmt(t + d)} (${d} min)`;
+    t += d;
+  });
+
+  // Present mode: one slide at a time.
+  let i = 0;
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle("current", k === i));
+    document.getElementById("hud-pos").textContent = `${i + 1} / ${slides.length}`;
+  }
+  function present(from) {
+    i = from; document.body.classList.add("present"); show(i);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  document.addEventListener("keydown", (e) => {
+    const on = document.body.classList.contains("present");
+    if (e.key === "p" || e.key === "P") { present(i); }
+    else if (e.key === "Escape") { document.body.classList.remove("present", "with-notes"); slides[i].scrollIntoView(); }
+    else if (on && (e.key === "n" || e.key === "N")) { document.body.classList.toggle("with-notes"); }
+    else if (on && ["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    else if (on && ["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); show(i - 1); }
+  });
+  slides.forEach((s, k) => s.querySelector(".stage").addEventListener("dblclick", () => present(k)));
+</script>
+</body>
+</html>

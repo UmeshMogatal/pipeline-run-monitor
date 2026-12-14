@@ -5,6 +5,8 @@ runs of five fictional data pipeline jobs and lets you acknowledge failures, que
 and download runs as CSV. All data is made up.
 
 The full guide is in [docs/streamlit-testing-guide.html](docs/streamlit-testing-guide.html).
+A 30-minute talk with slides and speaker notes is in
+[docs/streamlit-testing-talk.html](docs/streamlit-testing-talk.html) (open it in a browser, press P to present).
 New to the project? Read [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) for the status
 and setup steps.
 
@@ -60,6 +62,7 @@ scripts/generate_seed.py regenerates runs.csv and deploy/sql/02_seed.sql
 deploy/sql/              sandbox setup, seed and deploy scripts
 tests/                   unit/, apptest/, e2e/
 docs/streamlit-testing-guide.html  testing guide
+docs/streamlit-testing-talk.html   slides and speaker notes for a 30-minute talk
 ```
 
 Versions in `pyproject.toml` match `app/environment.yml`, so local runs use the same

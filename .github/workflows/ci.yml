@@ -29,8 +29,9 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
 
-  tests:
-    name: Unit and AppTest
+  # Unit tests and AppTest run as separate checks, so a pull request shows which layer failed.
+  unit:
+    name: Unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,10 +39,27 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run pytest tests/unit tests/apptest -q --cov
+      - run: uv run pytest tests/unit -q --cov
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: coverage-report
+          name: coverage-unit
+          path: htmlcov/
+
+  apptest:
+    name: AppTest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest tests/apptest -q --cov
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-apptest
           path: htmlcov/
 
   e2e:
@@ -54,8 +72,9 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: uv run playwright install --with-deps chromium
-      # Record a trace of every browser test and keep it only for the ones that fail.
-      - run: uv run pytest tests/e2e -q --tracing retain-on-failure
+      # For a failed browser test, keep a trace (a step-by-step replay with a screenshot per
+      # action) and a full screenshot of the page at the moment it failed.
+      - run: uv run pytest tests/e2e -v --tracing retain-on-failure --screenshot only-on-failure
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

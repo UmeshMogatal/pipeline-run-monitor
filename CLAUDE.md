@@ -14,6 +14,8 @@ runs as CSV.
 - The audience is data engineers in general, so keep docs free of any one client's
   environment (proxies, certificates, account names other than the sandbox below).
 - The testing guide is `docs/streamlit-testing-guide.html`; `README.md` has the short version.
+  `docs/streamlit-testing-talk.html` is a 30-minute talk built on the demo pull requests #1 to #4.
+  If a demo or a test it quotes changes, update the talk too.
 
 ## Runtime and versions
 
@@ -68,6 +70,7 @@ scripts/generate_seed.py
 deploy/sql/                 01_setup.sql, 02_seed.sql (generated), 03a_git_integration.sql, 03_deploy.sql
 tests/                      unit/, apptest/, e2e/, integration/ (opt-in), conftest.py
 docs/streamlit-testing-guide.html  testing guide
+docs/streamlit-testing-talk.html   talk: slides, speaker notes, live demos (P to present)
 ```
 
 ## Architecture rules
@@ -107,8 +110,9 @@ docs/streamlit-testing-guide.html  testing guide
   outside the sandbox. Ask before running it locally. CI runs it in its own job (below). The root `tests/conftest.py` forces `APP_BACKEND=memory`,
   pins `APP_NOW` and sets `APP_USER=test.user` for every test.
 - CI (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request:
-  lint, unit and AppTest, and Playwright, as three jobs. Those use no secrets, so keep
-  Snowflake out of them. A fourth job, Snowflake smoke, runs `tests/integration` on pushes to
+  lint, unit tests, AppTest and Playwright, as four jobs, so a pull request shows which layer
+  failed. Those use no secrets, so keep Snowflake out of them. A failed browser test uploads
+  a screenshot and a trace as the `playwright-traces` artifact. A fifth job, Snowflake smoke, runs `tests/integration` on pushes to
   `main` and on manual runs only, using the repository secrets `SNOWFLAKE_ACCOUNT`,
   `SNOWFLAKE_USER` and `SNOWFLAKE_TOKEN`. It skips the deployed-app check until the app is
   deployed.
