@@ -5,6 +5,7 @@ views/, means each rule can be tested with a few hand-made runs (tests/unit/test
 instead of starting the app, and the same rule serves every page that needs it.
 """
 
+import os
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
