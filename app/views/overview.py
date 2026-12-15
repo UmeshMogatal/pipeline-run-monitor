@@ -243,4 +243,4 @@ with st.container(border=True):
     # Any cell in a row picks that row's job, whichever column was clicked.
     if event.selection.cells:
         row, _column = event.selection.cells[0]
-        open_runs_page(jobs=[jobs.iloc[row]["job"]])
+        open_runs_page(jobs=[jobs.iloc[row + 1]["job"]])
