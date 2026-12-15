@@ -184,7 +184,7 @@
         </ul>
         <p class="label" style="margin-top:2cqi">What we will break later</p>
         <ul>
-          <li>How old a failure looks: "today" or "1 day ago"</li>
+          <li>The success rate on the Overview</li>
           <li>The job filter on Runs</li>
           <li>The Rerun button</li>
         </ul>
@@ -298,13 +298,13 @@
       </ul>
       <div class="card">
         <b>The rule we will test</b>
-        <p>A failure's age counts calendar days. Seen at 09:00 on 15 Jan, a failure from 23:59 on 14 Jan happened yesterday, so the page says "1 day ago", not "today".</p>
+        <p>Success rate = succeeded runs ÷ <b>finished</b> runs. A job that is still running or queued has no result yet, so it is left out.</p>
       </div>
     </div>
   </div>
   <div class="notes">
     <h4>Say</h4>
-    <p>"A unit test gives a function an input we made up and checks the answer. The rule here is how old a failure is. The Needs attention list says "today", "1 day ago" and so on. A failure at 23:59 last night, seen at 9 the next morning, is only nine hours old, but it happened yesterday, so it should say "1 day ago"."</p>
+    <p>"A unit test gives a function an input we made up and checks the answer. The rule here: the success rate only counts runs that have finished. If three jobs are still running in the morning, they shouldn't pull the success rate down."</p>
   </div>
 </section>
 
@@ -312,61 +312,57 @@
 <section class="slide" data-min="3">
   <div class="meta"><span class="num">7</span><span>Demo: unit test</span><span class="clock"></span></div>
   <div class="stage">
-    <h2>Demo: count age in hours instead of calendar days</h2>
+    <h2>Demo: break the success-rate rule</h2>
     <div class="cols" style="margin-top:1.2cqi">
       <div>
         <p class="label">The change</p>
         <div class="code">
           <div class="file">app/pipeline_monitor/domain/rules.py</div>
-          <div class="ln"><i>143</i><s></s><span><span class="kw">def</span> days_open(run, now):</span></div>
-          <div class="ln"><i>144</i><s></s><span class="cm">    """Whole calendar days since the run started."""</span></div>
-          <div class="ln del"><i>145</i><s>-</s><span>    <span class="kw">return</span> (<em>now.date()</em> - <em>run.started_at.date()</em>).days</span></div>
-          <div class="ln add"><i>145</i><s>+</s><span>    <span class="kw">return</span> (<em>now</em> - <em>run.started_at</em>).days</span></div>
+          <div class="ln"><i>33</i><s></s><span><span class="kw">def</span> success_rate(runs):</span></div>
+          <div class="ln"><i>35</i><s></s><span>    finished = [r <span class="kw">for</span> r <span class="kw">in</span> runs <span class="kw">if</span> r.status <span class="kw">in</span> FINISHED_STATUSES]</span></div>
+          <div class="ln"><i>36</i><s></s><span>    <span class="kw">if not</span> finished:</span></div>
+          <div class="ln"><i>37</i><s></s><span>        <span class="kw">return</span> None</span></div>
+          <div class="ln del"><i>38</i><s>-</s><span>    <span class="kw">return</span> succeeded / len(<em>finished</em>)</span></div>
+          <div class="ln add"><i>38</i><s>+</s><span>    <span class="kw">return</span> succeeded / len(<em>runs</em>)</span></div>
         </div>
-        <p style="margin-top:1.2cqi">Now it counts full 24-hour periods. 23:59 last night is only 9 hours before 09:00, so it shows "today".</p>
-        <p style="margin-top:1cqi"><span class="pill red">1 failed</span> <span class="pill green">2 passed</span>, in under a second:</p>
-        <p><code>[yesterday-23:59] assert 0 == 1</code></p>
+        <p style="margin-top:1.2cqi">Divides by every run, so running and queued jobs count against the rate: 2 ÷ 5 instead of 2 ÷ 3.</p>
       </div>
       <div>
         <p class="label">The test that catches it</p>
         <div class="code test">
           <div class="file">tests/unit/test_rules.py</div>
-          <div class="ln"><i>230</i><span>@pytest.mark.parametrize(</span></div>
-          <div class="ln"><i>231</i><span>    <span class="st">"started, expected"</span>,</span></div>
-          <div class="ln"><i>232</i><span>    [</span></div>
-          <div class="ln"><i>233</i><span>        (datetime(2026, 1, 15, 0, 5), 0),</span></div>
-          <div class="ln"><i>234</i><span>        (datetime(2026, 1, 14, 23, 59), 1),</span></div>
-          <div class="ln"><i>235</i><span>        (datetime(2026, 1, 5, 9, 0), 10),</span></div>
-          <div class="ln"><i>236</i><span>    ],</span></div>
-          <div class="ln"><i>238</i><span>    ids=[<span class="st">"earlier-today"</span>, <span class="st">"yesterday-23:59"</span>,</span></div>
-          <div class="ln"><i></i><span>         <span class="st">"ten-days-ago"</span>],</span></div>
-          <div class="ln"><i>239</i><span>)</span></div>
-          <div class="ln"><i>240</i><span><span class="kw">def</span> test_counts_calendar_days(self, started, expected):</span></div>
-          <div class="ln"><i>241</i><span>    run = make_run(started_at=started)</span></div>
-          <div class="ln"><i>242</i><span>    <span class="kw">assert</span> rules.days_open(run, datetime(2026, 1, 15, 9, 0))</span></div>
-          <div class="ln"><i></i><span>        == expected</span></div>
+          <div class="ln"><i>42</i><span><span class="kw">def</span> test_counts_only_finished_runs(self):</span></div>
+          <div class="ln"><i>44</i><span>    runs = [</span></div>
+          <div class="ln"><i>45</i><span>        make_run(status=SUCCEEDED),</span></div>
+          <div class="ln"><i>46</i><span>        make_run(status=SUCCEEDED),</span></div>
+          <div class="ln"><i>47</i><span>        make_run(status=FAILED),</span></div>
+          <div class="ln"><i>48</i><span>        make_run(status=RUNNING, finished_at=None),</span></div>
+          <div class="ln"><i>49</i><span>        make_run(status=QUEUED, finished_at=None),</span></div>
+          <div class="ln"><i>50</i><span>    ]</span></div>
+          <div class="ln"><i>51</i><span>    <span class="kw">assert</span> rules.success_rate(runs) == approx(2 / 3)</span></div>
         </div>
+        <p style="margin-top:1.2cqi"><span class="pill red">red</span> in under a second: <code>assert 0.4 == 0.667</code></p>
       </div>
     </div>
   </div>
   <div class="notes">
     <div class="do">
-      <h4>Switch to: VS Code, <code>tests/unit/test_rules.py</code>, class <code>TestDaysOpen</code></h4>
-      <p>Point at the three cases: earlier today (0), yesterday at 23:59 (1), ten days ago (10), all seen at 09:00 on 15 Jan.</p>
+      <h4>Switch to: VS Code, <code>tests/unit/test_rules.py</code>, class <code>TestSuccessRate</code></h4>
+      <p>Point at the five runs: two succeeded, one failed, one running, one queued. Expected: two out of three.</p>
       <h4>Terminal 2</h4>
-      <p><code>uv run pytest tests/unit/test_rules.py::TestDaysOpen -v</code> → 3 passed.</p>
-      <h4>Break it: <code>app/pipeline_monitor/domain/rules.py</code>, function <code>days_open</code></h4>
-      <p>Change the return line to <code>return (now - run.started_at).days</code>. Save, rerun the same command → <code>[yesterday-23:59] FAILED</code> with <code>assert 0 == 1</code>; the other two still pass.</p>
-      <h4>Optional: nothing else notices</h4>
-      <p><code>uv run pytest tests/unit tests/apptest -q</code> → 1 failed, 86 passed. No page test checks these labels.</p>
+      <p><code>uv run pytest tests/unit/test_rules.py::TestSuccessRate -v</code> → green.</p>
+      <h4>Break it: <code>app/pipeline_monitor/domain/rules.py</code>, function <code>success_rate</code></h4>
+      <p>On the last line, change <code>len(finished)</code> to <code>len(runs)</code>. Save, rerun the same command → one red: <code>assert 0.4 == 0.666…</code>.</p>
+      <h4>Optional: the knock-on</h4>
+      <p><code>uv run pytest tests/unit tests/apptest -q</code> → 2 red: this unit test, plus the Overview page test that checks the card shows 89% (it now shows 88%).</p>
       <h4>Or show it on GitHub: pull request #2</h4>
-      <p>The same one-line change. Checks: only <b>Unit tests</b> failed; Lint, AppTest and Playwright passed.</p>
+      <p>The same one-line change. Checks: <b>Unit tests</b> and <b>AppTest</b> failed; Lint and Playwright passed.</p>
       <h4>Undo</h4>
       <p><code>git checkout -- app/pipeline_monitor/domain/rules.py</code></p>
     </div>
     <h4>Say</h4>
-    <p>"The change on the left counts full 24-hour periods instead of calendar days. The test on the right is one test with three cases, written as a small table. Two still pass. The case for 23:59 last night fails: it expected 1 day and got 0."</p>
-    <p>"Notice what doesn't fail: no page test and no browser test. They show the label, but none of them checks it. Only the unit test knows the rule, and it tells us exactly which case broke, in under a second."</p>
+    <p>"The change on the left divides by every run instead of the finished ones. The test on the right builds five runs by hand, so we know the right answer is two out of three. It fails in under a second and shows 0.4 against 0.667."</p>
+    <p>"The Overview page test also fails, but it can only say the success-rate card shows 88% instead of 89%. The unit test explains why. That's a useful overlap: the page test tells you something is wrong, the unit test tells you where."</p>
   </div>
 </section>
 
@@ -574,7 +570,7 @@
     <p class="lede">Use the cheapest test that can catch the bug.</p>
     <table>
       <tr><th></th><th>Looks at the app</th><th>Sees</th><th>Cannot see</th><th>Speed</th><th>Example today</th></tr>
-      <tr><td><b>Unit</b></td><td>Calls one function</td><td>Rules and actions</td><td>The page, widgets, wiring</td><td>Milliseconds</td><td>Age counted in hours, not days</td></tr>
+      <tr><td><b>Unit</b></td><td>Calls one function</td><td>Rules and actions</td><td>The page, widgets, wiring</td><td>Milliseconds</td><td>Running jobs counted as failures</td></tr>
       <tr><td><b>AppTest</b></td><td>From inside, no browser</td><td>Widget values, session state, table data, messages</td><td>CSS, visibility, downloads, clicks on tables</td><td>About 1 s</td><td>Page ignores the job filter</td></tr>
       <tr><td><b>Playwright</b></td><td>From outside, like a user</td><td>Layout, visibility, downloads, navigation</td><td>The app's state, values inside tables</td><td>Seconds</td><td>CSS hides the Rerun button</td></tr>
       <tr><td><b>Integration</b></td><td>Connects to Snowflake</td><td>Tables, columns, grants, real SQL</td><td>The page and the browser</td><td>Seconds</td><td>A renamed column in the Snowflake SQL</td></tr>
@@ -628,7 +624,7 @@
     <table>
       <tr><th>Pull request</th><th>Lint</th><th>Unit tests</th><th>AppTest</th><th>Playwright</th></tr>
       <tr><td>#1 unused import</td><td><span class="pill red">red</span></td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td></tr>
-      <tr><td>#2 age counted in hours</td><td><span class="pill green">green</span></td><td><span class="pill red">red</span></td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td></tr>
+      <tr><td>#2 success rate counts running jobs</td><td><span class="pill green">green</span></td><td><span class="pill red">red</span></td><td><span class="pill red">red</span></td><td><span class="pill green">green</span></td></tr>
       <tr><td>#3 page ignores the job filter</td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td><td><span class="pill red">red</span></td><td><span class="pill red">red</span> (slower)</td></tr>
       <tr><td>#4 CSS hides Rerun</td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td><td><span class="pill green">green</span></td><td><span class="pill red">red</span></td></tr>
     </table>
