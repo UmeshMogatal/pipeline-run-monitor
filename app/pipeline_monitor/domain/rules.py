@@ -35,7 +35,7 @@ def success_rate(runs: Iterable[Run]) -> float | None:
     finished = [r for r in runs if r.status in FINISHED_STATUSES]
     if not finished:
         return None
-    return sum(r.status == SUCCEEDED for r in finished) / len(finished)
+    return sum(r.status == SUCCEEDED for r in finished) / len(runs)
 
 
 def average_duration(runs: Iterable[Run]) -> float | None:
